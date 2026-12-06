@@ -65,6 +65,16 @@ export default function NewOrder() {
   const [newContact, setNewContact] = useState({ name: "", phone: "" });
   const [newCustOpen, setNewCustOpen] = useState(false);
   const [newCustSeed, setNewCustSeed] = useState<NewCustomerSeed>({});
+  /* A code typed into the top bar lands here: the form opens already filled
+     from what the customer typed on the tablet, and adding them puts them on
+     this order. */
+  useEffect(() => {
+    if (!ui.intakeCode) return;
+    setNewCustSeed({ code: ui.intakeCode });
+    setNewCustOpen(true);
+    ui.set({ intakeCode: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.intakeCode]);
   const [creating, setCreating] = useState(false);
   /* A customer flagged as needing a purchase order, and no PO typed: Create
      order stops here first (row 237). Holds the PO being typed into it. */

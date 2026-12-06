@@ -80,6 +80,9 @@ interface UiState {
   drawerMasterId: string | null;
   drawerTab: string;
   assignFor: string | null;
+  /* An intake code typed into the top bar: the New order screen picks it up,
+     opens Add a customer filled from the form, and puts them on the order. */
+  intakeCode: string | null;
   custId: string | null;
   custTab: string;
   /* A quote to open on arrival at the Quotes screen or a customer's Quotes
@@ -90,6 +93,7 @@ interface UiState {
   set: (patch: Partial<UiState>) => void;
   navigateTo: (id: string) => void;
   startOrder: (customerId?: string | null) => void;
+  startOrderFromCode: (code: string) => void;
   /* New order in quote mode: the same screen, saving a quote at the end. */
   startQuote: (customerId?: string | null) => void;
   /* Puts a saved quote back on the New order screen — customer, lines at
@@ -157,6 +161,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
     drawerMasterId: null as string | null,
     drawerTab: "items",
     assignFor: null as string | null,
+    intakeCode: null as string | null,
     custId: null as string | null,
     custTab: "overview",
     quoteId: null as string | null,
@@ -230,6 +235,21 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
           settleMethod: customerId ? s.settleMethod : null,
           settleMethodAuto: customerId ? s.settleMethodAuto : false,
           fromQuoteId: null,
+        })),
+      startOrderFromCode: (code) =>
+        setState((s) => ({
+          ...s,
+          nav: "neworder",
+          orderStep: 1,
+          orderMode: "standard",
+          drawerOpen: false,
+          custId: null,
+          customerId: null,
+          orderContact: null,
+          settleMethod: null,
+          settleMethodAuto: false,
+          fromQuoteId: null,
+          intakeCode: code.trim(),
         })),
       startQuote: (customerId) =>
         setState((s) => ({

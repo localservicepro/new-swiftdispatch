@@ -2,6 +2,7 @@ import React from "react";
 import { useApp } from "./store/store";
 import { startLive, stopLive } from "./data/live";
 import { SidebarNav, Icon, Button, Tabs, Toast } from "./design-system/components.js";
+import { isIntakeCode } from "./data/api";
 import Login from "./screens/Login";
 import Dashboard from "./screens/Dashboard";
 import Board from "./screens/Board";
@@ -264,6 +265,7 @@ function Shell() {
                 {live ? "Live" : "Reconnecting"}
               </div>
             )}
+            <CodeEntry tight={tight} onCode={(c) => ui.startOrderFromCode(c)} />
             <Button variant="secondary" size="sm" iconLeft="zap" title="Yard sale" onClick={() => ui.startYardSale()}>
               {tight ? "" : "Yard sale"}
             </Button>
@@ -498,5 +500,88 @@ export default function App() {
     <UiProvider>
       <Shell />
     </UiProvider>
+  );
+}
+
+
+/* The reference code from the tablet, typed where the counter already is
+   (the top bar) rather than under Customers. Six characters; Enter or Start
+   order opens a new order with Add a customer already filled in. */
+function CodeEntry({ tight, onCode }: { tight: boolean; onCode: (code: string) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const [code, setCode] = React.useState("");
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const go = () => {
+    if (!isIntakeCode(code)) return;
+    onCode(code.replace(/[-\s]/g, "").toUpperCase());
+    setCode("");
+    setOpen(false);
+  };
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <Button variant="secondary" size="sm" iconLeft="badge-check" title="Customer's reference code from the tablet" onClick={() => setOpen((o) => !o)}>
+        {tight ? "" : "Code"}
+      </Button>
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "calc(100% + 6px)",
+            right: 0,
+            zIndex: 40,
+            width: 280,
+            padding: 12,
+            borderRadius: 10,
+            background: "var(--surface-raised)",
+            border: "1px solid var(--border-default)",
+            boxShadow: "0 8px 24px rgba(0,0,0,.18)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>Reference code</div>
+          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>The six characters the customer got on the tablet or was texted.</div>
+          <input
+            autoFocus
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            onKeyDown={(e) => e.key === "Enter" && go()}
+            placeholder="AB1-2CD"
+            aria-label="Reference code"
+            maxLength={7}
+            style={{
+              font: "inherit",
+              fontFamily: "'JetBrains Mono', monospace",
+              fontSize: 18,
+              letterSpacing: ".12em",
+              textAlign: "center",
+              padding: "8px 10px",
+              borderRadius: 8,
+              border: "1px solid var(--border-default)",
+              background: "var(--bg-app)",
+              color: "var(--text-primary)",
+              outline: "none",
+            }}
+          />
+          <Button variant="primary" size="sm" fullWidth iconLeft="plus" disabled={!isIntakeCode(code)} onClick={go}>
+            Start their order
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
