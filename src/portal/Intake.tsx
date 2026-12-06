@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { Button, Card, Icon, Input, Select, Textarea } from "../design-system/components.js";
+import { Button, Card, Icon, Input, Textarea } from "../design-system/components.js";
 
 /* The intake page — #/intake.
 
@@ -18,15 +18,21 @@ import { Button, Card, Icon, Input, Select, Textarea } from "../design-system/co
 
 type Lang = "en" | "zh" | "vi" | "el" | "it" | "ar" | "hi";
 
-const LANGS: { id: Lang; label: string; rtl?: boolean }[] = [
-  { id: "en", label: "English" },
-  { id: "zh", label: "中文" },
-  { id: "vi", label: "Tiếng Việt" },
-  { id: "el", label: "Ελληνικά" },
-  { id: "it", label: "Italiano" },
-  { id: "ar", label: "العربية", rtl: true },
-  { id: "hi", label: "हिन्दी" },
+/* Each language names itself and says "choose your language" in its own
+   words, so the first screen reads to everyone at once. */
+const LANGS: { id: Lang; label: string; choose: string; rtl?: boolean }[] = [
+  { id: "en", label: "English", choose: "Choose your language" },
+  { id: "zh", label: "中文", choose: "请选择您的语言" },
+  { id: "vi", label: "Tiếng Việt", choose: "Chọn ngôn ngữ của bạn" },
+  { id: "el", label: "Ελληνικά", choose: "Επιλέξτε τη γλώσσα σας" },
+  { id: "it", label: "Italiano", choose: "Scegli la tua lingua" },
+  { id: "ar", label: "العربية", choose: "اختر لغتك", rtl: true },
+  { id: "hi", label: "हिन्दी", choose: "अपनी भाषा चुनें" },
 ];
+
+/* A counter tablet is shared: once the code has been shown for a while the
+   page goes back to the language screen for the next person. */
+const KIOSK_RESET_MS = 90000;
 
 type Strings = {
   title: string;
@@ -258,13 +264,10 @@ const T: Record<Lang, Strings> = {
 
 const showCode = (c: string) => `${c.slice(0, 3)}-${c.slice(3)}`;
 
-const guessLang = (): Lang => {
-  const tag = (navigator.language || "en").toLowerCase().slice(0, 2);
-  return (LANGS.find((l) => l.id === tag)?.id as Lang) || "en";
-};
-
 export default function Intake() {
-  const [lang, setLang] = useState<Lang>(guessLang);
+  /* Language first, then the form, then the code. */
+  const [stage, setStage] = useState<"language" | "form" | "done">("language");
+  const [lang, setLang] = useState<Lang>("en");
   const t = T[lang];
   const rtl = !!LANGS.find((l) => l.id === lang)?.rtl;
   const [yard, setYard] = useState<string>("");
@@ -308,12 +311,28 @@ export default function Intake() {
     setBusy(false);
     if (err || !data) return setError("failed");
     setCode(String(data));
+    setStage("done");
   };
 
   const reset = () => {
     setF({ name: "", phone: "", email: "", company: "", tradingAs: "", abn: "", street: "", suburb: "", notes: "", kind: "person" });
     setCode(null);
     setError("");
+    setStage("language");
+  };
+
+  useEffect(() => {
+    if (stage !== "done") return;
+    const id = setTimeout(reset, KIOSK_RESET_MS);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+
+  const pick = (id: Lang) => {
+    setLang(id);
+    setError("");
+    setStage("form");
+    window.scrollTo(0, 0);
   };
 
   const opt = (label: string) => `${label} (${t.optional})`;
@@ -330,12 +349,43 @@ export default function Intake() {
             <img src="/swiftdispatch-mark.png" alt="" style={{ height: 32, width: 32, objectFit: "contain" }} />
             <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)" }}>{yard || " "}</div>
           </div>
-          <div style={{ width: 160 }}>
-            <Select size="sm" aria-label={t.language} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} value={lang} onChange={(e: any) => setLang(e.target.value as Lang)} />
-          </div>
+          {stage === "form" && (
+            <button
+              type="button"
+              onClick={() => setStage("language")}
+              style={{ cursor: "pointer", font: "inherit", fontSize: 13, padding: "6px 12px", borderRadius: 8, border: "1px solid var(--border-default)", background: "var(--surface-raised)", color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
+              <Icon name="arrow-left" size={13} />
+              {t.language}: {LANGS.find((l) => l.id === lang)?.label}
+            </button>
+          )}
         </div>
 
-        {code ? (
+        {stage === "language" ? (
+          <Card padding="default">
+            <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "8px 0" }}>
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 22, fontWeight: 600, color: "var(--text-primary)" }}>{LANGS[0].choose}</div>
+                <div style={{ fontSize: 13, color: "var(--text-faint)", marginTop: 6, lineHeight: 1.7, textWrap: "pretty" as any }}>
+                  {LANGS.slice(1).map((l) => l.choose).join(" · ")}
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+                {LANGS.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    lang={l.id}
+                    onClick={() => pick(l.id)}
+                    style={{ cursor: "pointer", font: "inherit", fontSize: 18, fontWeight: 600, padding: "22px 10px", borderRadius: 12, border: "1px solid var(--border-default)", background: "var(--surface-raised)", color: "var(--text-primary)" }}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Card>
+        ) : stage === "done" && code ? (
           <Card padding="default">
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center", padding: "12px 0" }}>
               <Icon name="check" size={28} color="var(--feedback-success)" />
