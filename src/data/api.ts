@@ -774,7 +774,7 @@ export function statementMonths(): { value: string; label: string }[] {
 
 /* An order's date for statement purposes: when the goods moved, falling back to
    when it was booked. */
-const orderDate = (o: Order) => o.delivery_date || o.placed_at.slice(0, 10);
+const orderDate = (o: Order) => o.delivery_date || localIso(new Date(o.placed_at));
 
 /* Ageing runs on every unpaid order on the account, not just this period's —
    that is what makes the summary an account summary rather than a repeat of the
@@ -839,7 +839,7 @@ export function statementLines(customerId: string, startIso: string, endIso: str
     }));
 
   const received: StatementLine[] = s.payments
-    .filter((p) => p.customer_id === customerId && p.status === "paid" && p.paid_at && inPeriod(p.paid_at.slice(0, 10)))
+    .filter((p) => p.customer_id === customerId && p.status === "paid" && p.paid_at && inPeriod(localIso(new Date(p.paid_at))))
     .map((p) => ({
       dateIso: (p.paid_at as string).slice(0, 10),
       ref: p.reference || s.orders.find((o) => o.id === p.order_id)?.order_number || "Payment",

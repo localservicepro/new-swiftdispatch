@@ -14,7 +14,7 @@
    with @media print rules on the app means the app's own stylesheet, dark
    theme and layout can never leak into the page that comes out. */
 
-import { AUD, adjustmentOf, dmy, feeOf, goodsOf, type DeliveryPricing } from "../lib/domain";
+import { AUD, adjustmentOf, dmy, feeOf, goodsOf, type DeliveryPricing, localIso } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL } from "../lib/types";
 import type { BusinessSettings, Customer, Order, OrderItem, PaymentSettings, Product, Suburb } from "../lib/types";
 import { PALM_LOGO_PNG } from "./logo";
@@ -194,7 +194,7 @@ export function invoiceSheet(input: InvoiceInput): string {
         <th>Tax Invoice No:</th>
         <td>${esc(input.numberLabel || order.order_number)}</td>
         <th class="right">Date:</th>
-        <td>${esc(dmy(order.placed_at.slice(0, 10)))}</td>
+        <td>${esc(dmy(localIso(new Date(order.placed_at))))}</td>
       </tr>
       ${contact?.name ? meta("Contact Name:", contact.name) : ""}
       ${contact?.phone ? meta("Contact Phone:", contact.phone, true) : ""}

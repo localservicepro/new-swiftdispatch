@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useApp } from "../store/store";
 import { useUi } from "../store/ui";
-import { AUD, dmy, qtyText, quoteState, QUOTE_STATE_LABEL, type QuoteState } from "../lib/domain";
+import { AUD, dmy, qtyText, quoteState, QUOTE_STATE_LABEL, type QuoteState, localIso } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL } from "../lib/types";
 import type { Customer, Quote } from "../lib/types";
 import { deleteQuote, printQuote, setQuoteStatus } from "../data/api";
@@ -57,7 +57,7 @@ export default function CustomerQuotes({ cust }: { cust: Customer }) {
     return {
       id: q.id,
       number: q.quote_number + (q.revision > 1 ? ` r${q.revision}` : ""),
-      date: dmy(q.created_at.slice(0, 10)),
+      date: dmy(localIso(new Date(q.created_at))),
       until: dmy(q.valid_until),
       state: QUOTE_STATE_LABEL[st],
       total: AUD(Number(q.quoted_total)),
@@ -103,7 +103,7 @@ export default function CustomerQuotes({ cust }: { cust: Customer }) {
       {sel && state && totals && (
         <Card
           title={sel.quote_number + (sel.revision > 1 ? ` — revision ${sel.revision}` : "")}
-          subtitle={`Written ${dmy(sel.created_at.slice(0, 10))} · valid until ${dmy(sel.valid_until)}`}
+          subtitle={`Written ${dmy(localIso(new Date(sel.created_at)))} · valid until ${dmy(sel.valid_until)}`}
           padding="default"
           actions={
             <Badge tone={TONE[state]} icon={state === "converted" ? "check" : state === "expired" ? "clock" : "file-text"}>
@@ -115,7 +115,7 @@ export default function CustomerQuotes({ cust }: { cust: Customer }) {
             {state === "converted" && (
               <Alert tone="success" title={`Taken as ${becameOrder?.order_number || "an order"}`} icon="check">
                 {becameOrder
-                  ? `Created ${dmy(becameOrder.placed_at.slice(0, 10))}. The order is on the Orders tab and the board; this quote is kept for the record.`
+                  ? `Created ${dmy(localIso(new Date(becameOrder.placed_at)))}. The order is on the Orders tab and the board; this quote is kept for the record.`
                   : "The order it became is outside the loaded window. This quote is kept for the record."}
               </Alert>
             )}
@@ -127,7 +127,7 @@ export default function CustomerQuotes({ cust }: { cust: Customer }) {
             {state === "declined" && (
               <Alert tone="info" title="Declined" icon="x">
                 {sel.declined_reason ? `"${sel.declined_reason}" — ` : ""}
-                {sel.declined_at ? `noted ${dmy(sel.declined_at.slice(0, 10))}.` : ""} Reopen it if they come back.
+                {sel.declined_at ? `noted ${dmy(localIso(new Date(sel.declined_at)))}.` : ""} Reopen it if they come back.
               </Alert>
             )}
 

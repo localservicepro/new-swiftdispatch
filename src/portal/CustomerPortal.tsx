@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { AUD, AUD0, dmy, fuelOf, resolvedSuburbFee, suburbRate, unitPrice, todayIso } from "../lib/domain";
+import { AUD, AUD0, dmy, fuelOf, resolvedSuburbFee, suburbRate, unitPrice, todayIso, localIso } from "../lib/domain";
 import type { Customer, CustomerSite, Order, OrderItem, PaymentSettings, Product, ProductCategory, Special, Suburb } from "../lib/types";
 import {
   AddressBlock,
@@ -265,7 +265,7 @@ function PortalApp({ user, onSignOut }: { user: PortalUser; onSignOut: () => voi
       (o.method === "delivery" ? (Number(o.delivery_fee) || 0) + (Number(o.fuel_surcharge) || 0) : 0);
     return {
       number: o.order_number,
-      date: dmy(o.placed_at.slice(0, 10)),
+      date: dmy(localIso(new Date(o.placed_at))),
       status: STATUS_LABEL[o.status] || o.status,
       payment: o.payment_status[0].toUpperCase() + o.payment_status.slice(1),
       total: AUD(t),

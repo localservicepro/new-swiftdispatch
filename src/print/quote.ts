@@ -6,7 +6,7 @@
    payment on it: a quote is an offer, not a bill. The foot carries the terms
    from Settings instead of the driver disclaimer and signature line. */
 
-import { AUD, dmy } from "../lib/domain";
+import { AUD, dmy, localIso } from "../lib/domain";
 import type { BusinessSettings, Customer, PaymentSettings, Product, Quote, QuoteDelivery, QuoteItem, Suburb } from "../lib/types";
 import { PALM_LOGO_PNG } from "./logo";
 import { invoiceDocument } from "./invoice";
@@ -131,7 +131,7 @@ export function quoteSheet(input: QuoteSheetInput): string {
         <th>Quotation No:</th>
         <td>${esc(number)}</td>
         <th class="right">Date:</th>
-        <td>${esc(dmy(q.created_at.slice(0, 10)))}</td>
+        <td>${esc(dmy(localIso(new Date(q.created_at))))}</td>
       </tr>
       ${meta("Valid until:", dmy(q.valid_until), true)}
       ${contact?.name ? meta("Contact Name:", contact.name) : ""}

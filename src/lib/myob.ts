@@ -12,7 +12,7 @@
    append-to-an-open-order mechanics live in supabase/functions/myob-push,
    because they need the service role and a client secret. */
 
-import { adjustmentOf, feeOf, goodsOf, orderTotal, type DeliveryPricing } from "./domain";
+import { adjustmentOf, feeOf, goodsOf, orderTotal, type DeliveryPricing, localIso } from "./domain";
 import type { Customer, Order, OrderItem, Product, Suburb } from "./types";
 
 export interface MyobSettings {
@@ -195,7 +195,7 @@ export function descriptionContext(c: BuildContext): DescriptionContext {
     .join(", ");
   const method = order.method === "delivery" ? settings.delivery_word : settings.pickup_word;
   const po = order.po_number || "";
-  const dd = order.delivery_date || order.placed_at.slice(0, 10);
+  const dd = order.delivery_date || localIso(new Date(order.placed_at));
   return {
     order_number: order.order_number,
     po_number: po,
@@ -220,7 +220,7 @@ export const previewDescription = (c: BuildContext): string =>
 export function buildPushRequest(c: BuildContext): MyobPushRequest {
   const { order, items, suburbs, customer, paySettings, settings } = c;
   const ctx = descriptionContext(c);
-  const placedDay = order.placed_at.slice(0, 10);
+  const placedDay = localIso(new Date(order.placed_at));
   const deliveryDay = order.delivery_date || placedDay;
 
   const lineDate = settings.line_date_rule === "placed" ? placedDay : deliveryDay;

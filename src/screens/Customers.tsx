@@ -5,7 +5,7 @@ import NewCustomerModal from "./NewCustomerModal";
 import { ContactsEditor, CustomerDetails } from "./CustomerDetails";
 import CustomerQuotes, { quoteCountFor } from "./CustomerQuotes";
 import { useUi } from "../store/ui";
-import { AUD, AUD0, blockedState, customerBadgeType, dmy, orderTotal, pickableSuburbs, settleLabelOf, suburbRate } from "../lib/domain";
+import { AUD, AUD0, blockedState, customerBadgeType, dmy, orderTotal, pickableSuburbs, settleLabelOf, suburbRate, localIso } from "../lib/domain";
 import type { Customer, CustomerSite, Suburb } from "../lib/types";
 import { applyCustomerImport, exportCustomersCsv, planCustomerImport, type ImportPlan } from "../data/customerIo";
 import ImportPreview, { type PreviewRow } from "./ImportPreview";
@@ -314,7 +314,7 @@ export default function Customers() {
             cBlock={cBlock}
             custOrders={custOrders.map((o) => ({
               number: (o.kind === "master" ? "MO — " : "") + o.order_number,
-              date: dmy(o.placed_at.slice(0, 10)),
+              date: dmy(localIso(new Date(o.placed_at))),
               status: o.status.replace(/_/g, " "),
               payment: o.payment_status,
               totalNum: orderTotal(o, orderItems[o.id] || [], suburbs, paySettings),

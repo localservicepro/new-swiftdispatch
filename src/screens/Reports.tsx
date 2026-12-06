@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useApp } from "../store/store";
-import { AUD, qtyText, todayIso } from "../lib/domain";
+import { AUD, qtyText, todayIso, localIso } from "../lib/domain";
 import { Button, Card, DataTable, Select } from "../design-system/components.js";
 import HistoryNotice from "./HistoryNotice";
 import ProductFilter from "./ProductFilter";
@@ -58,7 +58,7 @@ export default function Reports() {
       > = {};
       orders.forEach((o) => {
         if (o.deleted_at || o.kind === "master") return;
-        const when = o.delivery_date || o.placed_at.slice(0, 10);
+        const when = o.delivery_date || localIso(new Date(o.placed_at));
         const upcoming = when >= today && o.status !== "delivered" && o.status !== "cancelled";
         if (o.status === "cancelled") return;
         /* The range is on the delivery date here, both columns. The yard
