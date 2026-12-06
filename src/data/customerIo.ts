@@ -25,6 +25,8 @@ export const CUSTOMER_COLUMNS = [
   "Name",
   "Entity",
   "ABN",
+  "Trading as",
+  "PO required",
   "Tier",
   "Billing",
   "Terms days",
@@ -57,6 +59,8 @@ export function exportCustomersCsv(): number {
         c.name,
         c.entity,
         c.abn || "",
+        c.trading_as || "",
+        c.po_required ? "Yes" : "No",
         c.tier,
         c.billing === "account" ? "Account" : "Prepaid",
         c.terms_days ?? "",
@@ -78,7 +82,7 @@ export function exportCustomersCsv(): number {
       (c.contacts || [])
         .filter((ct) => ct.id !== contact?.id)
         .forEach((ct) => {
-          rows.push(["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ct.name, ct.phone || "", ct.email || "", c.account_number]);
+          rows.push(["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ct.name, ct.phone || "", ct.email || "", c.account_number]);
         });
     });
   const today = todayIso();
@@ -114,7 +118,10 @@ export interface ImportPlan {
 }
 
 const yes = (v: string) => /^(y|yes|true|1)$/i.test(v.trim());
-const ENTITIES: CustomerEntity[] = ["Individual", "Sole trader", "Company"];
+/* "Sole trader" is still accepted on the way in and lands as a person
+   (row 193); "Person" is accepted as a friendlier spelling of Individual. */
+const ENTITIES: CustomerEntity[] = ["Individual", "Company"];
+const ENTITY_ALIASES: Record<string, CustomerEntity> = { "sole trader": "Individual", person: "Individual", "a person": "Individual", business: "Company", "a company": "Company" };
 const TIERS: CustomerTier[] = ["Retail", "Trade"];
 
 const matchOneOf = <T extends string>(v: string, options: T[]): T | null => {
@@ -135,7 +142,7 @@ const readDate = (v: string): string | null => {
 const KNOWN = new Set([
   "accountnumber", "accountno", "account", "acct",
   "name", "customer", "customername", "businessname",
-  "entity", "abn", "tier", "pricing",
+  "entity", "abn", "tradingas", "tradingname", "porequired", "requirespo", "tier", "pricing",
   "billing", "settles", "settlement",
   "termsdays", "terms", "creditlimit", "limit", "balance",
   "stopcredit", "customersince", "since",
@@ -220,10 +227,15 @@ export function planCustomerImport(text: string): ImportPlan {
 
     const entityRaw = pick(row, "entity");
     if (entityRaw) {
-      const entity = matchOneOf(entityRaw, ENTITIES);
+      const entity = matchOneOf(entityRaw, ENTITIES) || ENTITY_ALIASES[entityRaw.trim().toLowerCase()] || null;
       if (!entity) return reject(`"${entityRaw}" is not one of ${ENTITIES.join(", ")}.`);
       values.entity = entity;
     } else if (!existing) values.entity = "Company";
+
+    const tradingRaw = pick(row, "tradingas", "tradingname");
+    if (tradingRaw) values.trading_as = tradingRaw.trim();
+    const poRaw = pick(row, "porequired", "requirespo");
+    if (poRaw) values.po_required = yes(poRaw);
 
     const tierRaw = pick(row, "tier", "pricing");
     if (tierRaw) {
@@ -388,6 +400,8 @@ export async function applyCustomerImport(plan: ImportPlan): Promise<ImportResul
       stop_credit: row.values.stop_credit ?? false,
       card_on_file: false,
       cod_default: false,
+      trading_as: row.values.trading_as ?? null,
+      po_required: row.values.po_required ?? false,
       customer_since: row.values.customer_since || todayIso(),
       billing_street: row.values.billing_street ?? null,
       billing_suburb_id: row.values.billing_suburb_id ?? null,

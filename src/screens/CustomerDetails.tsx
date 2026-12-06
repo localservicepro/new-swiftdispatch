@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { useApp } from "../store/store";
-import { AUD, dmy, pickableSuburbs, suburbRate } from "../lib/domain";
+import { AUD, canOpenAccounts, dmy, isCompany, pickableSuburbs, suburbRate } from "../lib/domain";
 import type { Customer, CustomerContact } from "../lib/types";
 import { addContact, patchContact, patchCustomer, removeContact } from "../data/api";
-import { Alert, Badge, Button, Card, Icon, Input, Select } from "../design-system/components.js";
+import { Badge, Button, Card, Icon, Input, Select, Switch } from "../design-system/components.js";
 import DraftInput from "./DraftInput";
 
 /* The customer record, editable, wherever it is shown.
@@ -47,33 +47,69 @@ export function CustomerDetails({ cust }: { cust: Customer }) {
   const billRate = suburbRate(cust.billing_suburb_id, suburbs);
   const suburbName = suburbs.find((s) => s.id === cust.billing_suburb_id)?.name || "";
   const suburbOptions = pickableSuburbs(suburbs).map((s) => ({ value: s.id, label: s.name }));
-  const isPerson = cust.entity === "Individual";
+  const isPerson = !isCompany(cust);
+  const onAccount = cust.billing === "account";
+  /* Only a company can be on account (an account needs an ABN), and only the
+     office opens one (row 193). The current setting always stays choosable so
+     nothing on file becomes unreadable. */
+  const mayOpen = canOpenAccounts(app.user, app.team);
+  const accountsOffered = onAccount || (!isPerson && mayOpen);
 
   return (
     <>
       <Card title="How this customer is set up" padding="default">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
-          <Select size="sm" label="Who they are" options={["Individual", "Sole trader", "Company"]} value={cust.entity} onChange={(e: any) => patchCustomer(cust.id, { entity: e.target.value })} />
-          <Select size="sm" label="What they pay" options={["Retail", "Trade"]} value={cust.tier} onChange={(e: any) => patchCustomer(cust.id, { tier: e.target.value })} />
-          {/* One choice covering billing, terms and the card-on-file flag,
-              because that is how the yard thinks of it: a customer is on
-              account, on a seven-day account, has a card on file, or pays up
-              front. Fourteen-day terms exist on a few records and stay
-              choosable only where already set. */}
-          <Select
-            size="sm"
-            label="How they settle"
-            options={[
-              { value: "prepaid", label: "Prepaid" },
-              { value: "cod", label: "Cash on delivery (C.O.D)" },
-              { value: "account", label: "Account (30 days)" },
-              ...(cust.billing === "account" && cust.terms_days === 14 ? [{ value: "account_14", label: "Account (14 days)" }] : []),
-              { value: "account_7", label: "7 day account" },
-              { value: "card_on_file", label: "Card on file" },
-            ]}
-            value={settleKey(cust)}
-            onChange={(e: any) => patchCustomer(cust.id, settlePatch(e.target.value))}
-          />
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10 }}>
+            <Select
+              size="sm"
+              label="Who they are"
+              options={[
+                { value: "Individual", label: "A person" },
+                { value: "Company", label: "A company" },
+              ]}
+              value={isPerson ? "Individual" : "Company"}
+              onChange={(e: any) => patchCustomer(cust.id, { entity: e.target.value })}
+            />
+            {/* One choice covering billing, terms and the card-on-file flag,
+                because that is how the yard thinks of it: a customer is on
+                account, on a seven-day account, has a card on file, or pays up
+                front. Fourteen-day terms exist on a few records and stay
+                choosable only where already set. */}
+            <Select
+              size="sm"
+              label="How they settle"
+              options={[
+                { value: "prepaid", label: "Prepaid" },
+                { value: "cod", label: "Cash on delivery (C.O.D)" },
+                { value: "card_on_file", label: "Card on file" },
+                ...(accountsOffered
+                  ? [
+                      { value: "account", label: "Account (30 days)" },
+                      ...(onAccount && cust.terms_days === 14 ? [{ value: "account_14", label: "Account (14 days)" }] : []),
+                      { value: "account_7", label: "7 day account" },
+                    ]
+                  : []),
+              ]}
+              value={settleKey(cust)}
+              onChange={(e: any) => patchCustomer(cust.id, settlePatch(e.target.value))}
+            />
+          </div>
+          {!accountsOffered && (
+            <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+              {isPerson
+                ? "Only a company can be put on account — an account needs an ABN. Set them up as a company first."
+                : "Only the office opens accounts. Ask someone with \"Can open accounts\" on the Team screen."}
+            </div>
+          )}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>Requires a purchase order</div>
+              <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+                Create order asks for a PO number before it goes through. It can still be skipped for the odd one.
+              </div>
+            </div>
+            <Switch checked={cust.po_required} onChange={(v: boolean) => patchCustomer(cust.id, { po_required: v })} />
+          </div>
         </div>
       </Card>
 
@@ -90,6 +126,15 @@ export function CustomerDetails({ cust }: { cust: Customer }) {
               onCommit={(v) => patchCustomer(cust.id, { name: v })}
               placeholder={isPerson ? "e.g. Dean Pearce" : "e.g. Barwon Building Supplies"}
             />
+            {!isPerson && (
+              <DraftInput
+                label="Trading as (if different)"
+                value={cust.trading_as || ""}
+                allowEmpty
+                onCommit={(v) => patchCustomer(cust.id, { trading_as: v || null })}
+                placeholder="The name on the ute, if it is not the one on the invoice"
+              />
+            )}
             {!isPerson && (
               <DraftInput
                 label="ABN"
@@ -147,17 +192,13 @@ export function CustomerDetails({ cust }: { cust: Customer }) {
    again, which also lost which orders they had placed. */
 export function ContactsEditor({ cust }: { cust: Customer }) {
   const [draft, setDraft] = useState({ name: "", phone: "", email: "", role: "Orders" });
-  const isPerson = cust.entity === "Individual";
+  /* A person can have several contacts too (row 193) — a partner who rings
+     in, a site foreman — so nothing here depends on who they are. */
   return (
     <>
-      {isPerson && (
-        <Alert tone="info" title="An individual has one contact">
-          Switch "Who they are" to a business if several people need to order or receive invoices.
-        </Alert>
-      )}
       <Card
         title="Contacts"
-        subtitle={isPerson ? "One person on the account" : `${cust.contacts.length} ${cust.contacts.length === 1 ? "person" : "people"} can act on this account`}
+        subtitle={`${cust.contacts.length} ${cust.contacts.length === 1 ? "person" : "people"} can act on this account`}
         padding="default"
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -165,7 +206,7 @@ export function ContactsEditor({ cust }: { cust: Customer }) {
             <ContactRow key={ct.id} cust={cust} ct={ct} />
           ))}
           {cust.contacts.length === 0 && <div style={{ fontSize: 12, color: "var(--text-faint)" }}>Nobody on file yet.</div>}
-          {(!isPerson || cust.contacts.length === 0) && (
+          {(
             <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: 8, border: "1px dashed var(--border-default)" }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
                 <Input size="sm" label="Name" value={draft.name} onChange={(e: any) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Marcus Hale" />

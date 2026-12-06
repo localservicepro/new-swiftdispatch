@@ -846,7 +846,7 @@ export default function OrderDrawer() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   {customer ? (
                     <>
-                      <Card title={customer.name} subtitle={`Acct ${customer.account_number} · ${customer.entity} · ${customer.tier} pricing · ${settleLabelOf(customer).toLowerCase()}`} padding="default">
+                      <Card title={customer.name} subtitle={`Acct ${customer.account_number} · ${customer.entity === "Company" ? "company" : "person"}${customer.trading_as ? ` · trading as ${customer.trading_as}` : ""} · ${settleLabelOf(customer).toLowerCase()}`} padding="default">
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <StatusBadge kind="customer" value={customerBadgeType(customer)} />
                           {customer.stop_credit && (

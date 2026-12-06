@@ -33,6 +33,7 @@ import { useViewport } from "../lib/viewport";
 import NewCustomerModal, { seedFromSearch, type NewCustomerSeed } from "./NewCustomerModal";
 import SuburbSearch from "./SuburbSearch";
 import NotesField from "./NotesField";
+import Confirm from "./Confirm";
 
 /* Product cards drawn before "Show more". */
 const PRODUCT_PAGE = 36;
@@ -65,6 +66,9 @@ export default function NewOrder() {
   const [newCustOpen, setNewCustOpen] = useState(false);
   const [newCustSeed, setNewCustSeed] = useState<NewCustomerSeed>({});
   const [creating, setCreating] = useState(false);
+  /* A customer flagged as needing a purchase order, and no PO typed: Create
+     order stops here first (row 237). Holds the PO being typed into it. */
+  const [poPrompt, setPoPrompt] = useState<string | null>(null);
   /* Stop credit no longer blocks the order outright, but it is not waved
      through either: somebody has to say, on this order, that they know. */
   const [creditOverride, setCreditOverride] = useState(false);
@@ -421,8 +425,14 @@ export default function NewOrder() {
     }
   };
 
-  const doCreate = async () => {
+  const doCreate = async (opts: { skipPoCheck?: boolean } = {}) => {
     if (createDisabled) return;
+    /* Some companies refuse to pay an invoice with no PO on it (row 237).
+       Ask once; "No PO this time" goes through without one. */
+    if (!opts.skipPoCheck && effectiveCustomer?.po_required && !ui.poNumber.trim()) {
+      setPoPrompt("");
+      return;
+    }
     setCreating(true);
     const order = await createOrder({
       ...orderInput(),
@@ -467,7 +477,9 @@ export default function NewOrder() {
     value: ct.id,
     label: ct.phone ? `${ct.name} — ${ct.phone}` : ct.name,
   }));
-  const customerIsBusiness = effectiveCustomer ? effectiveCustomer.entity !== "Individual" : false;
+  /* Who is ordering matters whenever there is more than one person on the
+     record — a person can have several contacts too now (row 193). */
+  const customerIsBusiness = effectiveCustomer ? effectiveCustomer.entity === "Company" || effectiveCustomer.contacts.length > 1 : false;
 
   const truckOptions = trucks.map((t) => ({ value: t.id, label: `${t.rego} — ${t.type}` }));
 
@@ -660,9 +672,9 @@ export default function NewOrder() {
                 </Button>
               </div>
             )}
-            {customerIsBusiness && (
+            {effectiveCustomer && (
               <div onClick={() => setContactAddOpen(!contactAddOpen)} style={{ cursor: "pointer", fontSize: 11, color: "var(--brand-primary)" }}>
-                {contactAddOpen ? "Cancel" : "Contact not listed? Add them"}
+                {contactAddOpen ? "Cancel" : customerIsBusiness ? "Contact not listed? Add them" : "Someone else ordering for them? Add a contact"}
               </div>
             )}
             {quickBlock.blocked && (
@@ -1528,7 +1540,14 @@ export default function NewOrder() {
                       </div>
                     </div>
                     {adjustmentFields}
-                    <Input size="sm" label="PO number" value={ui.poNumber} onChange={(e: any) => ui.set({ poNumber: e.target.value })} placeholder="Customer's PO reference" />
+                    <Input
+                      size="sm"
+                      label={effectiveCustomer?.po_required ? "PO number — this customer requires one" : "PO number"}
+                      value={ui.poNumber}
+                      onChange={(e: any) => ui.set({ poNumber: e.target.value })}
+                      placeholder="Customer's PO reference"
+                      error={effectiveCustomer?.po_required && !ui.poNumber.trim() ? "They refuse invoices without a PO. Create order will ask for it." : undefined}
+                    />
                     <NotesField
                       size="sm"
                       field="order_notes"
@@ -1629,6 +1648,31 @@ export default function NewOrder() {
         </div>
       )}
 
+
+      {poPrompt !== null && (
+          <Confirm
+            title={`${effectiveCustomer?.name || "This customer"} requires a purchase order`}
+            tone="primary"
+            icon="file-text"
+            confirmLabel="Create with this PO"
+            disabled={!poPrompt.trim()}
+            onClose={() => setPoPrompt(null)}
+            onConfirm={() => {
+              ui.set({ poNumber: poPrompt.trim() });
+              setPoPrompt(null);
+              /* The store updates synchronously; the order reads the PO off it. */
+              void doCreate({ skipPoCheck: true });
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div>They have said they will not pay an invoice without a PO on it. Type it here, or go ahead without one for this order only.</div>
+              <Input size="sm" label="PO number" value={poPrompt} autoFocus onChange={(e: any) => setPoPrompt(e.target.value)} placeholder="Their PO reference" onKeyDown={(e: any) => { if (e.key === "Enter" && poPrompt.trim()) { ui.set({ poNumber: poPrompt.trim() }); setPoPrompt(null); void doCreate({ skipPoCheck: true }); } }} />
+              <div onClick={() => { setPoPrompt(null); void doCreate({ skipPoCheck: true }); }} style={{ cursor: "pointer", fontSize: 12, color: "var(--brand-primary)", alignSelf: "flex-start" }}>
+                No PO this time — create the order anyway
+              </div>
+            </div>
+          </Confirm>
+      )}
 
       {newCustOpen && (
         <NewCustomerModal

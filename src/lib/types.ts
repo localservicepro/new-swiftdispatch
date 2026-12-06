@@ -140,6 +140,30 @@ export interface TeamMember {
   active: boolean;
   pin: string | null;
   is_owner: boolean;
+  /* Opening an account is an office decision (row 193): only someone with
+     this on can put a customer on account terms. Super admins always can. */
+  can_open_accounts: boolean;
+}
+
+/* What a customer typed about themselves on the intake page (#/intake),
+   waiting for the desk to pull it up by its code. */
+export interface CustomerIntake {
+  id: string;
+  code: string;
+  kind: "person" | "company";
+  name: string;
+  phone: string | null;
+  email: string | null;
+  company: string | null;
+  trading_as: string | null;
+  abn: string | null;
+  street: string | null;
+  suburb: string | null;
+  notes: string | null;
+  language: string | null;
+  created_at: string;
+  used_at: string | null;
+  customer_id: string | null;
 }
 
 export interface Truck {
@@ -198,6 +222,12 @@ export interface Customer {
   /* They pay the driver in cash at the door, every time. A new order settles
      cash on delivery unless changed (row 233). */
   cod_default: boolean;
+  /* The name a business trades under when it differs from the one on the
+     invoice. Searchable wherever a customer is looked up (row 230). */
+  trading_as: string | null;
+  /* They refuse invoices with no purchase order on them, so Create order asks
+     for a PO before it goes through (row 237). */
+  po_required: boolean;
   customer_since: string;
   billing_street: string | null;
   billing_suburb_id: string | null;

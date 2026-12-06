@@ -1,0 +1,421 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { Button, Card, Icon, Input, Select, Textarea } from "../design-system/components.js";
+
+/* The intake page — #/intake.
+
+   From the 24 Nov meeting: a lot of the yard's new customers do not have
+   English as a first language, and taking their details across the counter
+   means spelling every name twice. So the counter tablet (or a link texted to
+   them) shows this page instead: they fill in their own name, phone, email,
+   business and ABN in their own language, say at the end whether they are
+   ordering as themselves or for a business, and are handed a short code. The
+   desk types the code into "Add a customer" and the form is already full.
+
+   It is deliberately a single page with nothing to sign in to. It writes
+   through one database function that checks what it is given and hands back
+   the code; nothing on this page can read anything. */
+
+type Lang = "en" | "zh" | "vi" | "el" | "it" | "ar" | "hi";
+
+const LANGS: { id: Lang; label: string; rtl?: boolean }[] = [
+  { id: "en", label: "English" },
+  { id: "zh", label: "中文" },
+  { id: "vi", label: "Tiếng Việt" },
+  { id: "el", label: "Ελληνικά" },
+  { id: "it", label: "Italiano" },
+  { id: "ar", label: "العربية", rtl: true },
+  { id: "hi", label: "हिन्दी" },
+];
+
+type Strings = {
+  title: string;
+  intro: string;
+  language: string;
+  name: string;
+  phone: string;
+  email: string;
+  business: string;
+  company: string;
+  tradingAs: string;
+  abn: string;
+  address: string;
+  street: string;
+  suburb: string;
+  notes: string;
+  kind: string;
+  person: string;
+  forBusiness: string;
+  submit: string;
+  sending: string;
+  required: string;
+  failed: string;
+  thanks: string;
+  yourCode: string;
+  showCode: string;
+  another: string;
+  optional: string;
+};
+
+const T: Record<Lang, Strings> = {
+  en: {
+    title: "Your details",
+    intro: "Fill this in once. You will get a short code — show it at the counter or read it out over the phone and we will have everything ready.",
+    language: "Language",
+    name: "Your name",
+    phone: "Mobile phone",
+    email: "Email",
+    business: "Ordering for a business?",
+    company: "Business name",
+    tradingAs: "Trading as (if different)",
+    abn: "ABN",
+    address: "Where deliveries go",
+    street: "Street address",
+    suburb: "Suburb or postcode",
+    notes: "Anything else we should know",
+    kind: "I am ordering as",
+    person: "Myself",
+    forBusiness: "A business",
+    submit: "Send",
+    sending: "Sending…",
+    required: "Please give your name and a phone number or email address.",
+    failed: "That did not go through. Please try again, or ask at the counter.",
+    thanks: "Thank you",
+    yourCode: "Your code",
+    showCode: "Show this code at the counter, or read it out on the phone, and we will have your details ready.",
+    another: "Fill in another",
+    optional: "optional",
+  },
+  zh: {
+    title: "您的资料",
+    intro: "只需填写一次。您会收到一个简短的代码——在柜台出示或在电话中读出，我们就能立即找到您的资料。",
+    language: "语言",
+    name: "您的姓名",
+    phone: "手机号码",
+    email: "电子邮箱",
+    business: "是否代表公司订购？",
+    company: "公司名称",
+    tradingAs: "经营名称（如不同）",
+    abn: "ABN（澳洲商业号码）",
+    address: "送货地址",
+    street: "街道地址",
+    suburb: "区（Suburb）或邮编",
+    notes: "其他需要我们知道的事项",
+    kind: "我的订购身份是",
+    person: "个人",
+    forBusiness: "公司",
+    submit: "提交",
+    sending: "提交中…",
+    required: "请填写您的姓名，以及电话号码或电子邮箱。",
+    failed: "提交失败。请再试一次，或到柜台询问。",
+    thanks: "谢谢",
+    yourCode: "您的代码",
+    showCode: "请在柜台出示此代码，或在电话中读出，我们就会准备好您的资料。",
+    another: "再填一份",
+    optional: "选填",
+  },
+  vi: {
+    title: "Thông tin của bạn",
+    intro: "Chỉ cần điền một lần. Bạn sẽ nhận được một mã ngắn — đưa mã này ở quầy hoặc đọc qua điện thoại và chúng tôi sẽ có sẵn mọi thứ.",
+    language: "Ngôn ngữ",
+    name: "Họ và tên",
+    phone: "Số điện thoại di động",
+    email: "Email",
+    business: "Đặt hàng cho doanh nghiệp?",
+    company: "Tên doanh nghiệp",
+    tradingAs: "Tên giao dịch (nếu khác)",
+    abn: "ABN",
+    address: "Địa chỉ giao hàng",
+    street: "Số nhà và tên đường",
+    suburb: "Khu vực (suburb) hoặc mã bưu điện",
+    notes: "Điều gì khác chúng tôi nên biết",
+    kind: "Tôi đặt hàng với tư cách",
+    person: "Cá nhân",
+    forBusiness: "Doanh nghiệp",
+    submit: "Gửi",
+    sending: "Đang gửi…",
+    required: "Vui lòng cho biết tên của bạn và số điện thoại hoặc email.",
+    failed: "Gửi không thành công. Vui lòng thử lại hoặc hỏi tại quầy.",
+    thanks: "Cảm ơn bạn",
+    yourCode: "Mã của bạn",
+    showCode: "Đưa mã này ở quầy hoặc đọc qua điện thoại, chúng tôi sẽ có sẵn thông tin của bạn.",
+    another: "Điền thêm một phiếu khác",
+    optional: "không bắt buộc",
+  },
+  el: {
+    title: "Τα στοιχεία σας",
+    intro: "Συμπληρώστε το μία φορά. Θα λάβετε έναν σύντομο κωδικό — δείξτε τον στο ταμείο ή πείτε τον στο τηλέφωνο και θα έχουμε όλα έτοιμα.",
+    language: "Γλώσσα",
+    name: "Το όνομά σας",
+    phone: "Κινητό τηλέφωνο",
+    email: "Email",
+    business: "Παραγγέλνετε για επιχείρηση;",
+    company: "Επωνυμία επιχείρησης",
+    tradingAs: "Εμπορική ονομασία (αν διαφέρει)",
+    abn: "ABN",
+    address: "Διεύθυνση παράδοσης",
+    street: "Οδός και αριθμός",
+    suburb: "Προάστιο ή ταχυδρομικός κώδικας",
+    notes: "Κάτι άλλο που πρέπει να γνωρίζουμε",
+    kind: "Παραγγέλνω ως",
+    person: "Ιδιώτης",
+    forBusiness: "Επιχείρηση",
+    submit: "Αποστολή",
+    sending: "Αποστολή…",
+    required: "Παρακαλούμε δώστε το όνομά σας και ένα τηλέφωνο ή email.",
+    failed: "Δεν στάλθηκε. Δοκιμάστε ξανά ή ρωτήστε στο ταμείο.",
+    thanks: "Ευχαριστούμε",
+    yourCode: "Ο κωδικός σας",
+    showCode: "Δείξτε αυτόν τον κωδικό στο ταμείο ή πείτε τον στο τηλέφωνο και θα έχουμε τα στοιχεία σας έτοιμα.",
+    another: "Συμπλήρωση άλλης φόρμας",
+    optional: "προαιρετικό",
+  },
+  it: {
+    title: "I tuoi dati",
+    intro: "Compila una sola volta. Riceverai un codice breve: mostralo al banco o leggilo al telefono e avremo già tutto pronto.",
+    language: "Lingua",
+    name: "Nome e cognome",
+    phone: "Cellulare",
+    email: "Email",
+    business: "Ordini per un'azienda?",
+    company: "Nome dell'azienda",
+    tradingAs: "Nome commerciale (se diverso)",
+    abn: "ABN",
+    address: "Indirizzo di consegna",
+    street: "Via e numero civico",
+    suburb: "Sobborgo o codice postale",
+    notes: "Altro che dovremmo sapere",
+    kind: "Ordino come",
+    person: "Privato",
+    forBusiness: "Azienda",
+    submit: "Invia",
+    sending: "Invio in corso…",
+    required: "Indica il tuo nome e un numero di telefono o un'email.",
+    failed: "Invio non riuscito. Riprova o chiedi al banco.",
+    thanks: "Grazie",
+    yourCode: "Il tuo codice",
+    showCode: "Mostra questo codice al banco o leggilo al telefono e avremo i tuoi dati pronti.",
+    another: "Compila un altro modulo",
+    optional: "facoltativo",
+  },
+  ar: {
+    title: "بياناتك",
+    intro: "املأ هذا النموذج مرة واحدة. ستحصل على رمز قصير — أظهره عند المنضدة أو اقرأه عبر الهاتف وسيكون كل شيء جاهزاً.",
+    language: "اللغة",
+    name: "اسمك",
+    phone: "رقم الجوال",
+    email: "البريد الإلكتروني",
+    business: "هل تطلب لصالح شركة؟",
+    company: "اسم الشركة",
+    tradingAs: "الاسم التجاري (إن اختلف)",
+    abn: "رقم ABN",
+    address: "عنوان التوصيل",
+    street: "الشارع ورقم المبنى",
+    suburb: "الضاحية أو الرمز البريدي",
+    notes: "أي شيء آخر يجب أن نعرفه",
+    kind: "أطلب بصفتي",
+    person: "شخصياً",
+    forBusiness: "شركة",
+    submit: "إرسال",
+    sending: "جارٍ الإرسال…",
+    required: "يرجى كتابة اسمك ورقم هاتف أو بريد إلكتروني.",
+    failed: "لم يتم الإرسال. حاول مرة أخرى أو اسأل عند المنضدة.",
+    thanks: "شكراً لك",
+    yourCode: "رمزك",
+    showCode: "أظهر هذا الرمز عند المنضدة أو اقرأه عبر الهاتف وستكون بياناتك جاهزة.",
+    another: "تعبئة نموذج آخر",
+    optional: "اختياري",
+  },
+  hi: {
+    title: "आपकी जानकारी",
+    intro: "इसे एक बार भरें। आपको एक छोटा कोड मिलेगा — काउंटर पर दिखाएँ या फ़ोन पर बताएँ, और सब कुछ तैयार मिलेगा।",
+    language: "भाषा",
+    name: "आपका नाम",
+    phone: "मोबाइल नंबर",
+    email: "ईमेल",
+    business: "क्या किसी व्यवसाय के लिए ऑर्डर कर रहे हैं?",
+    company: "व्यवसाय का नाम",
+    tradingAs: "व्यापारिक नाम (यदि अलग हो)",
+    abn: "ABN",
+    address: "डिलीवरी का पता",
+    street: "सड़क का पता",
+    suburb: "उपनगर या पिन कोड",
+    notes: "और कुछ जो हमें पता होना चाहिए",
+    kind: "मैं ऑर्डर कर रहा/रही हूँ",
+    person: "अपने लिए",
+    forBusiness: "व्यवसाय के लिए",
+    submit: "भेजें",
+    sending: "भेजा जा रहा है…",
+    required: "कृपया अपना नाम और फ़ोन नंबर या ईमेल दें।",
+    failed: "भेजा नहीं जा सका। कृपया फिर से कोशिश करें या काउंटर पर पूछें।",
+    thanks: "धन्यवाद",
+    yourCode: "आपका कोड",
+    showCode: "यह कोड काउंटर पर दिखाएँ या फ़ोन पर बताएँ, और आपकी जानकारी तैयार मिलेगी।",
+    another: "एक और फ़ॉर्म भरें",
+    optional: "वैकल्पिक",
+  },
+};
+
+const showCode = (c: string) => `${c.slice(0, 3)}-${c.slice(3)}`;
+
+const guessLang = (): Lang => {
+  const tag = (navigator.language || "en").toLowerCase().slice(0, 2);
+  return (LANGS.find((l) => l.id === tag)?.id as Lang) || "en";
+};
+
+export default function Intake() {
+  const [lang, setLang] = useState<Lang>(guessLang);
+  const t = T[lang];
+  const rtl = !!LANGS.find((l) => l.id === lang)?.rtl;
+  const [yard, setYard] = useState<string>("");
+  const [f, setF] = useState({ name: "", phone: "", email: "", company: "", tradingAs: "", abn: "", street: "", suburb: "", notes: "", kind: "person" as "person" | "company" });
+  const patch = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<"" | "required" | "failed">("");
+  const [code, setCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    void supabase
+      .from("business_settings")
+      .select("name")
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setYard((data as any)?.name || ""));
+  }, []);
+
+  const complete = useMemo(() => !!f.name.trim() && (!!f.phone.trim() || !!f.email.trim()), [f]);
+
+  const submit = async () => {
+    if (busy) return;
+    if (!complete) return setError("required");
+    setBusy(true);
+    setError("");
+    const { data, error: err } = await supabase.rpc("submit_intake", {
+      p: {
+        name: f.name,
+        phone: f.phone,
+        email: f.email,
+        company: f.kind === "company" || f.company.trim() ? f.company : "",
+        trading_as: f.tradingAs,
+        abn: f.abn,
+        street: f.street,
+        suburb: f.suburb,
+        notes: f.notes,
+        kind: f.kind === "company" || f.company.trim() ? "company" : "person",
+        language: lang,
+      },
+    });
+    setBusy(false);
+    if (err || !data) return setError("failed");
+    setCode(String(data));
+  };
+
+  const reset = () => {
+    setF({ name: "", phone: "", email: "", company: "", tradingAs: "", abn: "", street: "", suburb: "", notes: "", kind: "person" });
+    setCode(null);
+    setError("");
+  };
+
+  const opt = (label: string) => `${label} (${t.optional})`;
+
+  return (
+    <div
+      data-theme="dark"
+      dir={rtl ? "rtl" : "ltr"}
+      style={{ width: "100%", minHeight: "100vh", background: "var(--bg-app)", color: "var(--text-body)", fontFamily: "Inter, system-ui, sans-serif", fontSize: 15, display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px 48px" }}
+    >
+      <div style={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <img src="/swiftdispatch-mark.png" alt="" style={{ height: 32, width: 32, objectFit: "contain" }} />
+            <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)" }}>{yard || " "}</div>
+          </div>
+          <div style={{ width: 160 }}>
+            <Select size="sm" aria-label={t.language} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} value={lang} onChange={(e: any) => setLang(e.target.value as Lang)} />
+          </div>
+        </div>
+
+        {code ? (
+          <Card padding="default">
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center", padding: "12px 0" }}>
+              <Icon name="check" size={28} color="var(--feedback-success)" />
+              <div style={{ fontSize: 22, fontWeight: 600, color: "var(--text-primary)" }}>{t.thanks}</div>
+              <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{t.yourCode}</div>
+              <div className="tabular" style={{ fontSize: 44, fontWeight: 700, letterSpacing: ".12em", color: "var(--brand-primary)", fontFamily: "'JetBrains Mono', monospace" }} aria-label={t.yourCode}>
+                {showCode(code)}
+              </div>
+              <div style={{ fontSize: 14, color: "var(--text-muted)", maxWidth: 380, textWrap: "pretty" as any }}>{t.showCode}</div>
+              <Button variant="outline" size="md" onClick={reset}>
+                {t.another}
+              </Button>
+            </div>
+          </Card>
+        ) : (
+          <Card padding="default">
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 600, color: "var(--text-primary)" }}>{t.title}</div>
+                <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4, textWrap: "pretty" as any }}>{t.intro}</div>
+              </div>
+
+              <Input size="lg" label={t.name} value={f.name} onChange={(e: any) => patch({ name: e.target.value })} autoComplete="name" />
+              <Input size="lg" label={t.phone} type="tel" value={f.phone} onChange={(e: any) => patch({ phone: e.target.value })} autoComplete="tel" />
+              <Input size="lg" label={opt(t.email)} type="email" value={f.email} onChange={(e: any) => patch({ email: e.target.value })} autoComplete="email" />
+
+              <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)", marginTop: 6 }}>{t.business}</div>
+              <Input size="lg" label={opt(t.company)} value={f.company} onChange={(e: any) => patch({ company: e.target.value, kind: e.target.value.trim() ? "company" : f.kind })} autoComplete="organization" />
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
+                <Input size="md" label={opt(t.tradingAs)} value={f.tradingAs} onChange={(e: any) => patch({ tradingAs: e.target.value })} />
+                <Input size="md" label={opt(t.abn)} value={f.abn} onChange={(e: any) => patch({ abn: e.target.value })} inputMode="numeric" />
+              </div>
+
+              <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)", marginTop: 6 }}>{t.address}</div>
+              <Input size="lg" label={opt(t.street)} value={f.street} onChange={(e: any) => patch({ street: e.target.value })} autoComplete="street-address" />
+              <Input size="lg" label={opt(t.suburb)} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="address-level2" />
+              <Textarea size="md" label={opt(t.notes)} value={f.notes} onChange={(v: any) => patch({ notes: typeof v === "string" ? v : v.target.value })} rows={2} />
+
+              <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)", marginTop: 6 }}>{t.kind}</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                {(["person", "company"] as const).map((k) => {
+                  const on = f.kind === k;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => patch({ kind: k })}
+                      aria-pressed={on}
+                      style={{
+                        cursor: "pointer",
+                        font: "inherit",
+                        fontSize: 15,
+                        fontWeight: 600,
+                        padding: "14px 10px",
+                        borderRadius: 10,
+                        border: `2px solid ${on ? "var(--brand-primary)" : "var(--border-default)"}`,
+                        background: on ? "var(--om-chip-active-bg)" : "var(--surface-raised)",
+                        color: "var(--text-primary)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <Icon name={k === "person" ? "user" : "building-2"} size={16} />
+                      {k === "person" ? t.person : t.forBusiness}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {error && <div style={{ fontSize: 13, color: "var(--feedback-danger)", textWrap: "pretty" as any }}>{error === "required" ? t.required : t.failed}</div>}
+
+              <Button variant="primary" size="lg" fullWidth loading={busy} onClick={() => void submit()}>
+                {busy ? t.sending : t.submit}
+              </Button>
+            </div>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}

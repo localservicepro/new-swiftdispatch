@@ -117,15 +117,34 @@ export const GUIDES: Guide[] = [
   {
     screen: "Customers",
     nav: "customers",
-    part: "Three separate things",
-    what: "Who they are (person or business), what they pay (retail or trade pricing), and how they settle (prepaid, or an account with terms and a limit).",
-    note: "A sole trader can be a person on trade pricing who prepays.",
+    part: "Two separate things",
+    what: "Who they are (a person or a company) and how they settle (prepaid, C.O.D, a card on file, or an account with terms and a limit). There is one price list.",
+    note: "Only a company can be put on account, and only by someone with \"Can open accounts\" switched on under Team. A person can have several contacts.",
+  },
+  {
+    screen: "Customers",
+    nav: "customers",
+    part: "Trading as",
+    what: "A company's trading name, when it differs from the one on the invoice. Searching by it finds them on the Customers screen and on an order.",
+  },
+  {
+    screen: "Customers",
+    nav: "customers",
+    part: "Requires a purchase order",
+    what: "Switch it on for a company that refuses invoices without a PO. Create order then stops and asks for one — type it, or choose \"No PO this time\" for the odd order.",
+  },
+  {
+    screen: "Customers",
+    nav: "customers",
+    part: "The intake form",
+    what: "#/intake is a public page where a new customer types their own name, phone, email, business and ABN in their own language and is handed a short code. Type the code into Add a customer and the form fills itself in; forms filled in and not yet used are listed there too.",
+    note: "Open it on the counter tablet, or copy the link from Add a customer and text it to someone ordering over the phone.",
   },
   {
     screen: "New order",
     nav: "neworder",
     part: "A customer who is not on file",
-    what: "New beside the customer search adds them without leaving the order.",
+    what: "New beside the customer search adds them without leaving the order. Their details come first — who to call, the business if there is one, the address — and whether they are a person or a company is chosen at the end, so switching loses nothing.",
     note: "The order starts on nobody — it no longer keeps whoever the last one was for.",
   },
   {

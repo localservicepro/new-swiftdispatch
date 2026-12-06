@@ -12,7 +12,7 @@ import type {
   Product,
   ProductUnit,
   Special,
-  Suburb, PaymentMethod } from "./types";
+  Suburb, PaymentMethod, TeamMember } from "./types";
 
 export const AUD = (n: number) =>
   "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -321,10 +321,32 @@ export const derivePaymentType = (c: Customer | null | undefined): PaymentType =
   return "account_30";
 };
 
+/* The yard has one price list, so "trade" here means a business rather
+   than a trade price tier: the badge tells a company from a person. */
 export const customerBadgeType = (c: Customer | null | undefined): "account" | "trade" | "residential" => {
   if (!c) return "residential";
   if (c.billing === "account") return "account";
-  return c.tier === "Trade" ? "trade" : "residential";
+  return c.entity === "Company" ? "trade" : "residential";
+};
+
+/* Person or Company. Sole trader was folded into Person (row 193); anything
+   still carrying the old value reads as a person. */
+export const entityLabel = (c: Pick<Customer, "entity"> | null | undefined): "Person" | "Company" =>
+  c?.entity === "Company" ? "Company" : "Person";
+export const isCompany = (c: Pick<Customer, "entity"> | null | undefined) => c?.entity === "Company";
+
+/* Everything a customer can be found by: the name on the invoice, the name
+   they trade under, the account number, and every contact's name and phone. */
+export const customerSearchText = (c: Customer) =>
+  [c.name, c.trading_as, c.account_number, ...c.contacts.map((x) => `${x.name} ${x.phone || ""}`)].filter(Boolean).join(" ").toLowerCase();
+
+/* Whether this staff member may put a customer on account terms (row 193).
+   The flag lives on the team member, read off the team list the app already
+   holds, so switching it on the Team screen takes effect at once. */
+export const canOpenAccounts = (user: { id: string; role: string } | null | undefined, team: TeamMember[]) => {
+  if (!user) return false;
+  if (user.role === "super_admin") return true;
+  return !!team.find((t) => t.id === user.id)?.can_open_accounts;
 };
 
 /* Board lanes. A lane is not the same thing as a status: "Confirmed &
@@ -361,7 +383,7 @@ export const CLASS_STYLE: Record<CustomerClass, { label: string; colour: string 
   account: { label: "Account", colour: "var(--brand-primary)" },
   account_7: { label: "7 day account", colour: "var(--status-enroute)" },
   card_on_file: { label: "Card on file", colour: "var(--status-delivered)" },
-  trade: { label: "Trade", colour: "var(--status-preparing)" },
+  trade: { label: "Business", colour: "var(--status-preparing)" },
   residential: { label: "Residential", colour: "var(--text-faint)" },
 };
 
@@ -369,7 +391,7 @@ export const customerClass = (c: Customer | null | undefined): CustomerClass => 
   if (!c) return "residential";
   if (c.billing === "account") return c.terms_days === 7 ? "account_7" : "account";
   if (c.card_on_file) return "card_on_file";
-  return c.tier === "Trade" ? "trade" : "residential";
+  return c.entity === "Company" ? "trade" : "residential";
 };
 
 /* How a new order for this customer settles unless someone says otherwise.
@@ -429,7 +451,7 @@ export const ROLES: Record<
     label: "Admin",
     icon: "user",
     perms: ["Orders", "Customers", "Payments", "Products", "Suburbs"],
-    note: "Runs the yard day to day. Cannot change team access or roles.",
+    note: "Runs the yard day to day. Cannot change team access or roles, and opens accounts only if switched on below.",
   },
   driver: {
     key: "driver",

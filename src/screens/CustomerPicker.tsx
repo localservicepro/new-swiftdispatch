@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../store/store";
-import { customerClass, CLASS_STYLE } from "../lib/domain";
+import { customerClass, customerSearchText, CLASS_STYLE } from "../lib/domain";
 import type { Customer } from "../lib/types";
 import { Icon, Input } from "../design-system/components.js";
 import AnchoredPopover from "./AnchoredPopover";
@@ -57,38 +57,15 @@ export default function CustomerPicker({
   const q = query.trim().toLowerCase();
   const matches = useMemo(() => {
     if (!q) return live.slice(0, SHOWN);
-    const hits = live.filter((c) =>
-      (
-        c.name +
-        " " +
-        c.account_number +
-        " " +
-        c.contacts.map((x) => x.name + " " + (x.phone || "")).join(" ")
-      )
-        .toLowerCase()
-        .includes(q),
-    );
-    hits.sort(
-      (a, b) =>
-        Number(b.name.toLowerCase().startsWith(q)) -
-        Number(a.name.toLowerCase().startsWith(q)),
-    );
+    /* Searching covers the trading name too (row 230): the name on the ute
+       is what the person on the phone gives you. */
+    const hits = live.filter((c) => customerSearchText(c).includes(q));
+    const starts = (c: Customer) => c.name.toLowerCase().startsWith(q) || (c.trading_as || "").toLowerCase().startsWith(q);
+    hits.sort((a, b) => Number(starts(b)) - Number(starts(a)));
     return hits.slice(0, SHOWN);
   }, [live, q]);
 
-  const total = q
-    ? live.filter((c) =>
-        (
-          c.name +
-          " " +
-          c.account_number +
-          " " +
-          c.contacts.map((x) => x.name + " " + (x.phone || "")).join(" ")
-        )
-          .toLowerCase()
-          .includes(q),
-      ).length
-    : live.length;
+  const total = q ? live.filter((c) => customerSearchText(c).includes(q)).length : live.length;
 
   useEffect(() => setCursor(0), [q]);
 
@@ -206,13 +183,7 @@ export default function CustomerPicker({
                   }}
                 />
                 <Icon
-                  name={
-                    c.entity === "Company"
-                      ? "building-2"
-                      : c.entity === "Sole trader"
-                        ? "wrench"
-                        : "user"
-                  }
+                  name={c.entity === "Company" ? "building-2" : "user"}
                   size={13}
                   color="var(--text-faint)"
                 />
@@ -228,6 +199,9 @@ export default function CustomerPicker({
                     }}
                   >
                     {c.name}
+                    {c.trading_as && (
+                      <span style={{ color: "var(--text-faint)", fontWeight: 400 }}> · t/a {c.trading_as}</span>
+                    )}
                   </div>
                   <div
                     style={{
@@ -242,8 +216,11 @@ export default function CustomerPicker({
                     {phone ? `${phone} · ` : ""}
                     {c.billing === "account"
                       ? `${c.terms_days}-day account`
-                      : "prepaid"}{" "}
-                    · {c.tier}
+                      : c.card_on_file
+                        ? "card on file"
+                        : c.cod_default
+                          ? "C.O.D"
+                          : "prepaid"}
                     {site
                       ? ` · ${suburbName(site.suburb_id) || site.street}`
                       : ""}

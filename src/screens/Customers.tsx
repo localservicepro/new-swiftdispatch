@@ -5,7 +5,7 @@ import NewCustomerModal from "./NewCustomerModal";
 import { ContactsEditor, CustomerDetails } from "./CustomerDetails";
 import CustomerQuotes, { quoteCountFor } from "./CustomerQuotes";
 import { useUi } from "../store/ui";
-import { AUD, AUD0, blockedState, customerBadgeType, dmy, orderTotal, pickableSuburbs, settleLabelOf, suburbRate, localIso, BUSINESS_TZ } from "../lib/domain";
+import { AUD, AUD0, blockedState, customerBadgeType, customerSearchText, dmy, entityLabel, orderTotal, pickableSuburbs, settleLabelOf, suburbRate, localIso, BUSINESS_TZ } from "../lib/domain";
 import type { Customer, CustomerSite, Suburb } from "../lib/types";
 import { applyCustomerImport, exportCustomersCsv, planCustomerImport, type ImportPlan } from "../data/customerIo";
 import ImportPreview, { type PreviewRow } from "./ImportPreview";
@@ -78,16 +78,15 @@ export default function Customers() {
       /* Archived: removed from the book but still on their old orders, so the
          row has to stay loaded and must not be listed. */
       if (c.archived_at) return false;
-      if (entityFilter !== "Everyone" && c.entity !== entityFilter) return false;
+      if (entityFilter === "People" && c.entity === "Company") return false;
+      if (entityFilter === "Companies" && c.entity !== "Company") return false;
       if (billingFilter === "Prepaid" && (c.billing !== "prepaid" || c.card_on_file)) return false;
       if (billingFilter === "Account" && c.billing !== "account") return false;
       if (billingFilter === "7 day account" && !(c.billing === "account" && c.terms_days === 7)) return false;
       if (billingFilter === "Card on file" && !c.card_on_file) return false;
       if (billingFilter === "Blocked only" && !blockedState(c).blocked) return false;
         if (!q) return true;
-        return (c.name + " " + c.account_number + " " + c.contacts.map((x) => x.name + " " + (x.phone || "")).join(" "))
-          .toLowerCase()
-          .includes(q);
+        return customerSearchText(c).includes(q);
       }),
     [customers, entityFilter, billingFilter, q]
   );
@@ -120,9 +119,11 @@ export default function Customers() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Alert tone="info" title="Customer portal">
+      <Alert tone="info" title="Customer portal and intake form">
         Account customers can log in with a PIN to see their own orders and raise new ones. Orders they create land
-        straight on the dispatch board.
+        straight on the dispatch board. New customers can type their own details, in their own language, at{" "}
+        <span className="tabular" style={{ color: "var(--text-primary)" }}>{`${window.location.origin}${window.location.pathname}#/intake`}</span>
+        {" "}— they get a code, and Add a customer fills itself in from it.
       </Alert>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
@@ -136,7 +137,7 @@ export default function Customers() {
         <div style={{ flex: "1 1 260px", minWidth: 220 }}>
           <Input size="sm" icon="search" placeholder="Name, trading name, contact, phone, account number" value={query} onChange={(e: any) => setQuery(e.target.value)} />
         </div>
-        <Select size="sm" options={["Everyone", "Individual", "Sole trader", "Company"]} value={entityFilter} onChange={(e: any) => setEntityFilter(e.target.value)} style={{ width: 190, flexShrink: 0 }} />
+        <Select size="sm" options={["Everyone", "People", "Companies"]} value={entityFilter} onChange={(e: any) => setEntityFilter(e.target.value)} style={{ width: 150, flexShrink: 0 }} />
         <Select size="sm" options={["All settlement", "Prepaid", "Account", "7 day account", "Card on file", "Blocked only"]} value={billingFilter} onChange={(e: any) => setBillingFilter(e.target.value)} style={{ width: 180, flexShrink: 0 }} />
         <Button variant="outline" size="sm" iconLeft="download" onClick={() => {
           const n = exportCustomersCsv();
@@ -204,10 +205,9 @@ export default function Customers() {
       </div>
 
       <div style={{ fontSize: 12, color: "var(--text-faint)", textWrap: "pretty" as any }}>
-        Three separate things: <span style={{ color: "var(--text-muted)" }}>who they are</span> (a person or a business),{" "}
-        <span style={{ color: "var(--text-muted)" }}>what they pay</span> (retail or trade pricing) and{" "}
-        <span style={{ color: "var(--text-muted)" }}>how they settle</span> (prepaid, or an account with terms and a
-        credit limit). A sole trader can be a person on trade pricing who prepays.
+        Two separate things: <span style={{ color: "var(--text-muted)" }}>who they are</span> (a person or a company) and{" "}
+        <span style={{ color: "var(--text-muted)" }}>how they settle</span> (prepaid, C.O.D, a card on file, or an account
+        with terms and a credit limit). Only a company can be on account, and only the office opens one.
       </div>
 
       <Card padding="none">
@@ -216,8 +216,8 @@ export default function Customers() {
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                 <th style={{ width: 34, padding: "8px 6px" }} />
-                {["Account", "Customer", "Who", "Pays", "Orders contact", "Phone", "Settles", "Credit used", "State", "Portal"].map((h, i) => (
-                  <th key={h} style={{ textAlign: i === 7 ? "right" : "left", padding: "8px 10px", fontSize: 11, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--text-faint)", whiteSpace: "nowrap" }}>
+                {["Account", "Customer", "Who", "Orders contact", "Phone", "Settles", "Credit used", "State", "Portal"].map((h, i) => (
+                  <th key={h} style={{ textAlign: i === 6 ? "right" : "left", padding: "8px 10px", fontSize: 11, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--text-faint)", whiteSpace: "nowrap" }}>
                     {h}
                   </th>
                 ))}
@@ -245,9 +245,11 @@ export default function Customers() {
                       {c.account_number}
                     </span>
                   </td>
-                  <td style={{ padding: "8px 10px", color: "var(--text-primary)" }}>{c.name}</td>
-                  <td style={{ padding: "8px 10px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{c.entity}</td>
-                  <td style={{ padding: "8px 10px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{c.tier}</td>
+                  <td style={{ padding: "8px 10px", color: "var(--text-primary)" }}>
+                    {c.name}
+                    {c.trading_as && <span style={{ color: "var(--text-faint)" }}> · t/a {c.trading_as}</span>}
+                  </td>
+                  <td style={{ padding: "8px 10px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{entityLabel(c)}</td>
                   <td style={{ padding: "8px 10px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{contact}</td>
                   <td style={{ padding: "8px 10px", fontFamily: "'JetBrains Mono',monospace", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{phone}</td>
                   <td style={{ padding: "8px 10px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>{settle}</td>
@@ -447,8 +449,8 @@ function CustomerDrawer(props: {
             )}
           </div>
           <div style={{ fontSize: 12, color: "var(--text-faint)", marginTop: 4 }}>
-            Acct {cust.account_number} · {cust.entity} · {cust.tier} pricing ·{" "}
-            {settleLabelOf(cust).toLowerCase()} · customer since{" "}
+            Acct {cust.account_number} · {entityLabel(cust).toLowerCase()}
+            {cust.trading_as ? ` · trading as ${cust.trading_as}` : ""} · {settleLabelOf(cust).toLowerCase()} · customer since{" "}
             {dmy(cust.customer_since)}
           </div>
         </div>
@@ -534,11 +536,11 @@ function CustomerDrawer(props: {
                       color: "var(--text-primary)",
                     }}
                   >
-                    {other.name} · Acct {other.account_number} · {other.tier} · {settleLabelOf(other).toLowerCase()}
+                    {other.name} · Acct {other.account_number} · {entityLabel(other).toLowerCase()} · {settleLabelOf(other).toLowerCase()}
                   </div>
                   <div>
                     <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 4 }}>
-                      Which record survives? It keeps its account number, pricing tier and billing terms.
+                      Which record survives? It keeps its account number and billing terms.
                     </div>
                     {([
                       ["this", cust],
@@ -547,7 +549,7 @@ function CustomerDrawer(props: {
                       <label key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", cursor: "pointer", color: "var(--text-primary)" }}>
                         <input type="radio" name="merge-keep" checked={mergeKeep === k} onChange={() => setMergeKeep(k)} />
                         <span>
-                          {c.name} <span style={{ color: "var(--text-faint)" }}>· Acct {c.account_number} · {c.tier} · {settleLabelOf(c).toLowerCase()}</span>
+                          {c.name} <span style={{ color: "var(--text-faint)" }}>· Acct {c.account_number} · {entityLabel(c).toLowerCase()} · {settleLabelOf(c).toLowerCase()}</span>
                         </span>
                       </label>
                     ))}

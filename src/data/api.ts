@@ -14,6 +14,7 @@ import { printDocument } from "../print/print";
 import type {
   Customer,
   CustomerContact,
+  CustomerIntake,
   CustomerSite,
   Order,
   OrderItem,
@@ -1138,10 +1139,13 @@ export interface NewCustomerInput {
   kind: Customer["entity"];
   name: string;
   abn: string;
+  /* The name they trade under, when it differs (row 230). Companies only. */
+  tradingAs?: string;
   contact: string;
   phone: string;
   email: string;
-  tier: Customer["tier"];
+  /* Every order for them must carry a purchase order (row 237). */
+  poRequired?: boolean;
   billing: "Prepaid" | "Account";
   termsDays: number;
   /* The yard holds a card for them; a new order settles by it by default. */
@@ -1151,6 +1155,9 @@ export interface NewCustomerInput {
   limit: number;
   street: string;
   suburbId: string | null;
+  /* Set when the form was filled from an intake code, so the intake is
+     marked used and points at the customer it became. */
+  intakeId?: string | null;
 }
 
 /* Account numbers come from a sequence on the database, so two desks adding
@@ -1175,7 +1182,11 @@ export async function createCustomer(input: NewCustomerInput): Promise<Customer 
     name: input.name,
     entity: input.kind,
     abn: input.abn || null,
-    tier: input.tier,
+    trading_as: input.tradingAs || null,
+    po_required: !!input.poRequired,
+    /* One price list at this yard (row 193); the column stays for the
+       board's colouring and older exports. */
+    tier: "Retail",
     billing: input.billing === "Account" ? "account" : "prepaid",
     terms_days: input.billing === "Account" ? input.termsDays : null,
     credit_limit: input.billing === "Account" ? input.limit : 0,
@@ -1216,7 +1227,30 @@ export async function createCustomer(input: NewCustomerInput): Promise<Customer 
   }
   const cust: Customer = { ...(data as Customer), archived_at: null, contacts: [contact], sites };
   set((st) => ({ customers: [...st.customers, cust] }));
+  if (input.intakeId) persist(supabase.from("customer_intakes").update({ used_at: new Date().toISOString(), customer_id: id }).eq("id", input.intakeId), "the intake");
   return cust;
+}
+
+/* ---------- intake (the self-service page) ---------- */
+
+/* Codes are six characters from an alphabet with no 0/O or 1/I, shown as
+   ABC-123; whatever was typed is squashed back to that before the lookup. */
+export const normaliseIntakeCode = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/0/g, "O").replace(/I/g, "1").replace(/1/g, "I").slice(0, 6);
+export const isIntakeCode = (typed: string) => /^[A-Za-z0-9]{3}[-\s]?[A-Za-z0-9]{3}$/.test(typed.trim());
+export const showIntakeCode = (code: string) => `${code.slice(0, 3)}-${code.slice(3)}`;
+
+export async function findIntake(code: string): Promise<CustomerIntake | null> {
+  const c = normaliseIntakeCode(code);
+  if (c.length !== 6) return null;
+  const { data } = await supabase.from("customer_intakes").select("*").eq("code", c).maybeSingle();
+  return (data as CustomerIntake) || null;
+}
+
+/* The ones not yet turned into a customer, newest first — what the desk sees
+   when someone says "I filled in the form". */
+export async function openIntakes(): Promise<CustomerIntake[]> {
+  const { data } = await supabase.from("customer_intakes").select("*").is("used_at", null).order("created_at", { ascending: false }).limit(50);
+  return (data || []) as CustomerIntake[];
 }
 
 /* ---------- catalogue ---------- */

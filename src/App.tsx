@@ -30,7 +30,7 @@ const SCREEN_META: Record<string, [string, string]> = {
   quotes: ["Quotes", "Every quote written up, newest first — nothing here is booked or billed"],
   orders: ["Orders", "Click a row to open it beside the list"],
   dashboard: ["Dashboard", "Live operations overview"],
-  customers: ["Customers", "Individuals, sole traders and company accounts"],
+  customers: ["Customers", "People and companies, and how each one settles"],
   payments: ["Payments", "Ledger, statements and MYOB"],
   products: ["Products", "Catalogue, stock and specials"],
   fleet: ["Fleet", "Trucks and who is driving them today"],
