@@ -3,7 +3,7 @@
 
 import { supabase } from "../lib/supabase";
 import { persist, useApp, type DeliveryDraft, type CartLine } from "../store/store";
-import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, dedupeById, localIso } from "../lib/domain";
+import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, dedupeById, localIso, todayIso, addDays, addMonths, monthStart } from "../lib/domain";
 import { pushBlockers, readyForMyob } from "../lib/myob";
 import { pushContextFor, pushOrdersToMyob } from "./myob";
 import { invoiceDocument, invoiceSheet, invoiceTitle } from "../print/invoice";
@@ -755,19 +755,17 @@ export function printReceipt(id: string, mode: PrintMode = "separate") {
 
 /* ---------- statements ---------- */
 
-const monthEnd = (start: Date) => new Date(start.getFullYear(), start.getMonth() + 1, 0);
-const isoOf = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* The last day of the month a YYYY-MM-01 string names. */
+const monthEndIso = (startIso: string) => addDays(addMonths(startIso, 1), -1);
 
 export const monthLabel = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("en-AU", { month: "long", year: "numeric" });
 
 /* The last 12 months, newest first, keyed by the first of the month. */
 export function statementMonths(): { value: string; label: string }[] {
-  const now = new Date();
+  const thisMonth = monthStart(todayIso());
   return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const iso = isoOf(d);
+    const iso = addMonths(thisMonth, -i);
     return { value: iso, label: monthLabel(iso) };
   });
 }
@@ -862,9 +860,8 @@ export async function printStatement(customerId: string, startIso: string, scope
   const s = S();
   const customer = s.customers.find((c) => c.id === customerId);
   if (!customer) return;
-  const start = new Date(startIso + "T00:00:00");
-  const endIso = isoOf(monthEnd(start));
-  const today = isoOf(new Date());
+  const endIso = monthEndIso(startIso);
+  const today = todayIso();
 
   const suburb = s.suburbs.find((x) => x.id === customer.billing_suburb_id);
   printDocument(
@@ -1420,12 +1417,10 @@ export function patchEmailSetting(key: string, enabled: boolean) {
 /* startIso is the first of the chosen month — the office picks which month
    rather than being limited to this one and last. */
 export async function generateStatement(customer: Customer, startIso: string, scope: "all" | "delivered") {
-  const start = new Date(startIso + "T00:00:00");
-  const end = monthEnd(start);
-  const endIso = isoOf(end);
+  const endIso = monthEndIso(startIso);
   const lines = statementLines(customer.id, startIso, endIso, scope);
   const amount = Math.round(lines.reduce((t, l) => t + l.charge - l.payment, 0) * 100) / 100;
-  const ref = `STM-${customer.account_number}-${String(start.getMonth() + 1).padStart(2, "0")}`;
+  const ref = `STM-${customer.account_number}-${startIso.slice(5, 7)}`;
   const row = {
     customer_id: customer.id,
     ref,

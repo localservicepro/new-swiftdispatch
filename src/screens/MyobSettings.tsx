@@ -27,7 +27,7 @@ import {
   previewDescription,
   type MyobSettings as MyobSettingsRow,
 } from "../lib/myob";
-import { AUD, orderTotal, todayIso } from "../lib/domain";
+import { AUD, BUSINESS_TZ, orderTotal, todayIso } from "../lib/domain";
 import type { Order } from "../lib/types";
 import { Alert, Badge, Button, Card, Icon, Input, Select, Switch, Textarea } from "../design-system/components.js";
 
@@ -485,7 +485,7 @@ export default function MyobSettings({ onSaved }: { onSaved: (msg: string) => vo
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11, color: "var(--text-faint)" }}>
-                {s.last_pushed_at ? "Last sent " + new Date(s.last_pushed_at).toLocaleString("en-AU") : "Nothing sent yet"}
+                {s.last_pushed_at ? "Last sent " + new Date(s.last_pushed_at).toLocaleString("en-AU", { timeZone: BUSINESS_TZ }) : "Nothing sent yet"}
               </span>
               <div style={{ flex: 1 }} />
               <Button

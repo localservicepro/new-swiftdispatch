@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useUi } from "../store/ui";
-import { WINDOWS_30, WINDOWS_60 } from "../lib/domain";
+import { businessClock, WINDOWS_30, WINDOWS_60 } from "../lib/domain";
 import { Button, Icon } from "../design-system/components.js";
 
 /* The date and delivery-window picker, and the field that opens it.
@@ -48,8 +48,8 @@ function PickerField({ label, icon, value, onClick }: { label: string; icon: str
 export default function DateWindowPicker() {
   const ui = useUi();
   const picker = ui.picker;
-  const now = new Date();
-  const [view, setView] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const now = businessClock();
+  const [view, setView] = useState({ y: now.y, m: now.m - 1 });
 
   /* Escape backs out without picking. It covers the whole window, so in a
      split-screen pane the backdrop you would otherwise have to click is the
@@ -123,7 +123,7 @@ export default function DateWindowPicker() {
               {grid.map((d, i) => {
                 if (d === null) return <div key={i} />;
                 const isSel = d === selD && view.m === (selM || 0) - 1 && view.y === selY;
-                const isToday = d === now.getDate() && view.m === now.getMonth() && view.y === now.getFullYear();
+                const isToday = d === now.d && view.m === now.m - 1 && view.y === now.y;
                 return (
                   <div
                     key={i}
@@ -151,8 +151,8 @@ export default function DateWindowPicker() {
               variant="ghost"
               size="sm"
               onClick={() => {
-                setView({ y: now.getFullYear(), m: now.getMonth() });
-                pick(`${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`);
+                setView({ y: now.y, m: now.m - 1 });
+                pick(`${String(now.d).padStart(2, "0")}/${String(now.m).padStart(2, "0")}/${now.y}`);
               }}
             >
               Today

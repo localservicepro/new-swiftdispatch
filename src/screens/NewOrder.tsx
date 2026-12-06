@@ -417,7 +417,7 @@ export default function NewOrder() {
       orderNotes: [
         ui.orderNotesDraft,
         quickBlock.blocked && creditOverride
-          ? `Placed over stop credit by ${app.user?.name || "an admin"} on ${new Date().toLocaleDateString("en-AU")}.`
+          ? `Placed over stop credit by ${app.user?.name || "an admin"} on ${dmy(todayIso())}.`
           : "",
       ]
         .filter(Boolean)

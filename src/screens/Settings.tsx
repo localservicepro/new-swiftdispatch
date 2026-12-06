@@ -4,6 +4,7 @@ import { useUi } from "../store/ui";
 import { patchBusiness, patchEmailSetting, patchIntegration } from "../data/api";
 import { Alert, Badge, Button, Card, Icon, Input, Switch, Tabs, Textarea } from "../design-system/components.js";
 import MyobSettings from "./MyobSettings";
+import { BUSINESS_TZ } from "../lib/domain";
 
 /* MYOB is not a generic connector — it has its own panel below, because the
    office configures the coding and the line wording, not just an API key. */
@@ -274,7 +275,7 @@ export default function Settings() {
 
                         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <span style={{ fontSize: 11, color: "var(--text-faint)" }}>
-                            {s.last_synced ? "Last synced " + new Date(s.last_synced).toLocaleString("en-AU") : "Never synced"}
+                            {s.last_synced ? "Last synced " + new Date(s.last_synced).toLocaleString("en-AU", { timeZone: BUSINESS_TZ }) : "Never synced"}
                           </span>
                           <div style={{ flex: 1 }} />
                           <Button variant="ghost" size="sm" iconLeft="repeat" onClick={() => setSaved(meta.name + " responded — connection is good")}>

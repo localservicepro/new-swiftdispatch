@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useApp } from "../store/store";
-import { AUD, qtyText, todayIso, localIso } from "../lib/domain";
+import { AUD, qtyText, todayIso, localIso, addDays, businessClock, businessMidnight, monthStart } from "../lib/domain";
 import { Button, Card, DataTable, Select } from "../design-system/components.js";
 import HistoryNotice from "./HistoryNotice";
 import ProductFilter from "./ProductFilter";
@@ -25,13 +25,13 @@ export default function Reports() {
   const [productId, setProductId] = useState("");
 
   const rangeStart = useMemo(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    if (range === "This week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    else if (range === "This month") d.setDate(1);
+    const today = todayIso();
+    let iso = today;
+    if (range === "This week") iso = addDays(today, -((businessClock().dow + 6) % 7));
+    else if (range === "This month") iso = monthStart(today);
     else if (range === "All time") return new Date(0);
-    else if (range === "Custom range") return custom.from ? new Date(custom.from + "T00:00:00") : new Date(0);
-    return d;
+    else if (range === "Custom range") return custom.from ? new Date(businessMidnight(custom.from)) : new Date(0);
+    return new Date(businessMidnight(iso));
   }, [range, custom]);
   /* Exclusive end. Only a custom range has one — the presets all run to now. */
   const rangeEnd = useMemo(

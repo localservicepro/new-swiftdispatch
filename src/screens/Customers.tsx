@@ -5,7 +5,7 @@ import NewCustomerModal from "./NewCustomerModal";
 import { ContactsEditor, CustomerDetails } from "./CustomerDetails";
 import CustomerQuotes, { quoteCountFor } from "./CustomerQuotes";
 import { useUi } from "../store/ui";
-import { AUD, AUD0, blockedState, customerBadgeType, dmy, orderTotal, pickableSuburbs, settleLabelOf, suburbRate, localIso } from "../lib/domain";
+import { AUD, AUD0, blockedState, customerBadgeType, dmy, orderTotal, pickableSuburbs, settleLabelOf, suburbRate, localIso, BUSINESS_TZ } from "../lib/domain";
 import type { Customer, CustomerSite, Suburb } from "../lib/types";
 import { applyCustomerImport, exportCustomersCsv, planCustomerImport, type ImportPlan } from "../data/customerIo";
 import ImportPreview, { type PreviewRow } from "./ImportPreview";
@@ -1024,7 +1024,7 @@ function SiteRow({ customerId, site, suburbs }: { customerId: string; site: Cust
   const dirty = form.label !== site.label || form.street !== site.street || form.suburbId !== (site.suburb_id || "");
 
   const used = site.last_used_at
-    ? `last delivered ${new Date(site.last_used_at).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })}`
+    ? `last delivered ${new Date(site.last_used_at).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric", timeZone: BUSINESS_TZ })}`
     : "never delivered to";
 
   return (

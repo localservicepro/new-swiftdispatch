@@ -13,6 +13,12 @@ import {
   shortDate,
   rangeTest,
   matchesAllTerms,
+  addDays,
+  addMonths,
+  businessClock,
+  businessMidnight,
+  monthStart,
+  todayIso,
 } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL, type Order, type OrderStatus } from "../lib/types";
 import { deleteOrder } from "../data/api";
@@ -113,16 +119,16 @@ export default function Orders() {
       return (o: Order) =>
         test(o.delivery_date ? new Date(o.delivery_date + "T00:00:00").getTime() : new Date(o.placed_at).getTime());
     }
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (period === "This week") start.setDate(start.getDate() - start.getDay());
-    if (period === "This month") start.setDate(1);
-    const end = new Date(start);
-    if (period === "Today") end.setDate(end.getDate() + 1);
-    if (period === "This week") end.setDate(end.getDate() + 7);
-    if (period === "This month") end.setMonth(end.getMonth() + 1);
-    const from = start.getTime();
-    const to = end.getTime();
+    const today = todayIso();
+    let startIso = today;
+    if (period === "This week") startIso = addDays(today, -businessClock().dow);
+    if (period === "This month") startIso = monthStart(today);
+    let endIso = startIso;
+    if (period === "Today") endIso = addDays(startIso, 1);
+    if (period === "This week") endIso = addDays(startIso, 7);
+    if (period === "This month") endIso = addMonths(startIso, 1);
+    const from = businessMidnight(startIso);
+    const to = businessMidnight(endIso);
     return (o: Order) => {
       /* An order with no delivery date yet is placed somewhere, and that is the
          date it belongs under. */

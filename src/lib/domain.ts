@@ -93,25 +93,76 @@ export const shortDate = (iso: string | null | undefined) => {
   return `${DAY[d.getDay()]} ${String(d.getDate()).padStart(2, "0")} ${MONTH[d.getMonth()]}`;
 };
 
-/* A calendar date in the yard's own day, as YYYY-MM-DD. The ISO string of a
-   Date is UTC, and Melbourne is ten or eleven hours ahead of it, so taking
-   the first ten characters put every order placed before about eleven in the
-   morning on yesterday's date — and Monday morning's orders on a Sunday in
-   the export (rows 197, 212, 234). The stored timestamps were always right;
-   only the reading of them was not. */
-export const localIso = (d: Date = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* The business runs on Perth time, wherever the browser happens to be. Every
+   calendar date read from a timestamp goes through here, so a laptop in the
+   office, a driver's phone and a server in UTC all agree on what "today" is.
+   The stored timestamps stay UTC; only the reading of them is pinned.
+
+   Reading the first ten characters of an ISO string gave the UTC date, which
+   put every order placed before about eight in the morning on yesterday's
+   date — and Monday morning's orders on a Sunday in the export (rows 197,
+   212, 234). */
+export const BUSINESS_TZ = "Australia/Perth";
+
+const CLOCK = new Intl.DateTimeFormat("en-AU", {
+  timeZone: BUSINESS_TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  weekday: "short",
+});
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/* What the clock on the yard wall says at an instant: calendar parts in the
+   business timezone. `dow` is 0 for Sunday, like Date#getDay. */
+export type BusinessClock = { y: number; m: number; d: number; hh: number; mm: number; dow: number };
+export const businessClock = (date: Date = new Date()): BusinessClock => {
+  const p: Record<string, string> = {};
+  for (const part of CLOCK.formatToParts(date)) p[part.type] = part.value;
+  return { y: +p.year, m: +p.month, d: +p.day, hh: +p.hour % 24, mm: +p.minute, dow: DAY.indexOf(p.weekday) };
+};
+
+/* A calendar date in the business day, as YYYY-MM-DD. */
+export const localIso = (d: Date = new Date()) => {
+  const c = businessClock(d);
+  return `${c.y}-${pad2(c.m)}-${pad2(c.d)}`;
+};
 export const todayIso = () => localIso();
 
+/* Calendar arithmetic on YYYY-MM-DD strings. Done in UTC on purpose: there is
+   no timezone in a calendar date, and Date.UTC rolls over month and year
+   boundaries for us. */
+const partsOf = (iso: string) => iso.split("-").map(Number) as [number, number, number];
+const isoOfUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const addDays = (iso: string, n: number) => {
+  const [y, m, d] = partsOf(iso);
+  return isoOfUtc(Date.UTC(y, m - 1, d + n));
+};
+export const addMonths = (iso: string, n: number) => {
+  const [y, m, d] = partsOf(iso);
+  return isoOfUtc(Date.UTC(y, m - 1 + n, d));
+};
+export const monthStart = (iso: string) => iso.slice(0, 8) + "01";
+
+/* The instant midnight falls on a business-day date, as epoch ms. "Today",
+   "this week" and "this month" windows are counted from here, not from the
+   browser's own midnight. The offset is read from the clock rather than
+   hard-coded so a timezone with daylight saving would still be right. */
+export const businessMidnight = (iso: string): number => {
+  const [y, m, d] = partsOf(iso);
+  const guess = Date.UTC(y, m - 1, d);
+  const c = businessClock(new Date(guess));
+  const offset = Date.UTC(c.y, c.m - 1, c.d, c.hh, c.mm) - guess;
+  return guess - offset;
+};
+
 export const placedText = (ts: string) => {
-  const d = new Date(ts);
-  return (
-    dmy(localIso(d)).slice(0, 5) +
-    "/" +
-    d.getFullYear() +
-    " " +
-    d.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase()
-  );
+  const c = businessClock(new Date(ts));
+  const h12 = c.hh % 12 || 12;
+  return `${pad2(c.d)}/${pad2(c.m)}/${c.y} ${h12}:${pad2(c.mm)} ${c.hh < 12 ? "AM" : "PM"}`;
 };
 
 /* A special is a property of the price list — one resolver, best discount wins,

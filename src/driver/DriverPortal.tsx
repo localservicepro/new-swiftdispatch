@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { qtyText, shortDate, STATUS_ACCENT, localIso, todayIso } from "../lib/domain";
+import { qtyText, shortDate, STATUS_ACCENT, localIso, todayIso, BUSINESS_TZ } from "../lib/domain";
 import { mapsDirectionsUrl, mapsSearchUrl } from "../lib/googleMaps";
 import type { Order, OrderItem, Product, Suburb } from "../lib/types";
 import { Button, Icon, StatusBadge } from "../design-system/components.js";
@@ -190,7 +190,7 @@ function DriverApp({ driver, onSignOut }: { driver: DriverUser; onSignOut: () =>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>{driver.name}</div>
           <div style={{ fontSize: 11, color: "var(--text-faint)" }}>
-            {new Date().toLocaleDateString("en-AU", { weekday: "long", day: "2-digit", month: "long" })}
+            {new Date().toLocaleDateString("en-AU", { weekday: "long", day: "2-digit", month: "long", timeZone: BUSINESS_TZ })}
           </div>
         </div>
         <div onClick={onSignOut} title="Sign out" style={{ cursor: "pointer", width: 38, height: 38, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 8, border: "1px solid var(--border-subtle)", color: "var(--text-muted)" }}>
@@ -352,7 +352,7 @@ function DriverApp({ driver, onSignOut }: { driver: DriverUser; onSignOut: () =>
                 <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>Delivered</div>
                 {sel.pod_at && (
                   <div style={{ fontSize: 12, color: "var(--text-faint)" }}>
-                    Marked delivered {new Date(sel.pod_at).toLocaleString("en-AU", { hour: "numeric", minute: "2-digit", day: "2-digit", month: "2-digit" })}
+                    Marked delivered {new Date(sel.pod_at).toLocaleString("en-AU", { hour: "numeric", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: BUSINESS_TZ })}
                   </div>
                 )}
               </div>

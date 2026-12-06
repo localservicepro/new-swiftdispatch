@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useApp } from "../store/store";
 import { useUi } from "../store/ui";
-import { AUD0, deliverySortKey, orderTotal, qtyText, shortDate, unitPrice } from "../lib/domain";
+import { AUD0, addDays, businessClock, businessMidnight, deliverySortKey, monthStart, orderTotal, qtyText, shortDate, todayIso, unitPrice } from "../lib/domain";
 import { Alert, Card, DataTable, Select, StatCard, Tabs } from "../design-system/components.js";
 
 export default function Dashboard() {
@@ -11,13 +11,12 @@ export default function Dashboard() {
   const [metric, setMetric] = useState<"qty" | "revenue">("qty");
   const [analyticsCat, setAnalyticsCat] = useState("All categories");
 
-  const now = new Date();
   const startOf = (p: typeof period) => {
-    const d = new Date(now);
-    d.setHours(0, 0, 0, 0);
-    if (p === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    if (p === "month") d.setDate(1);
-    return d;
+    const today = todayIso();
+    let iso = today;
+    if (p === "week") iso = addDays(today, -((businessClock().dow + 6) % 7));
+    if (p === "month") iso = monthStart(today);
+    return new Date(businessMidnight(iso));
   };
   const rangeStart = startOf(period);
 

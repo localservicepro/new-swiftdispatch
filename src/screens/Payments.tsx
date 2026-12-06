@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useApp } from "../store/store";
 import { useUi } from "../store/ui";
-import { AUD, AUD0, dmy } from "../lib/domain";
+import { AUD, AUD0, businessMidnight, dmy, todayIso } from "../lib/domain";
 import { PAYMENT_TYPE_LABEL, type Order } from "../lib/types";
 import { patchPaySettings } from "../data/api";
 import { pushContextFor, pushOrdersToMyob } from "../data/myob";
@@ -21,8 +21,7 @@ export default function Payments() {
 
   const num = (v: any) => Number(v) || 0;
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  const startOfToday = new Date(businessMidnight(todayIso()));
   const collectedToday = payments
     .filter((x) => x.status === "paid" && x.paid_at && new Date(x.paid_at) >= startOfToday)
     .reduce((s, x) => s + Number(x.amount), 0);

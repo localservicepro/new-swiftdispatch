@@ -5,6 +5,7 @@
 import React, { useEffect, createContext, useContext, useMemo, useState } from "react";
 import { blankDraft, useApp, type CartLine, type DeliveryDraft } from "./store";
 import type { OrderStatus, Quote, QuoteItem } from "../lib/types";
+import { BUSINESS_TZ } from "../lib/domain";
 
 /* Raised after an order is created so the tax invoice can be printed with its
    real number on it. Lives here, not in the new-order screen, because a
@@ -274,6 +275,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
               minute: "2-digit",
               day: "2-digit",
               month: "2-digit",
+              timeZone: BUSINESS_TZ,
             }),
           };
           try {
