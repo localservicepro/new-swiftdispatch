@@ -1,27 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { blankDraft, useApp, type CartLine, type DeliveryDraft } from "../store/store";
 import { useUi } from "../store/ui";
-import {
-  AUD,
-  AUD0,
-  blockedState,
-  fuelOf,
-  resolvedSuburbFee,
-  customerBadgeType,
-  defaultSettleMethod,
-  productPopularity,
-  rankProducts,
-  pickableSuburbs,
-  settleLabelOf,
-  dmy,
-  isoFromDmy,
-  qtyText,
-  suburbRate,
-  unitFor,
-  unitOf,
-  unitPrice,
-  WINDOWS_30,
-  WINDOWS_60, productMatches } from "../lib/domain";
+import { AUD, AUD0, blockedState, fuelOf, resolvedSuburbFee, customerBadgeType, defaultSettleMethod, productPopularity, rankProducts, pickableSuburbs, settleLabelOf, dmy, isoFromDmy, qtyText, suburbRate, unitFor, unitOf, unitPrice, WINDOWS_30, WINDOWS_60, productMatches, todayIso } from "../lib/domain";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from "../lib/types";
 import type { OrderItem } from "../lib/types";
 import { addContact, createOrder, createQuote, recentSites } from "../data/api";
@@ -402,9 +382,17 @@ export default function NewOrder() {
       customerId: null,
       orderContact: null,
       fromQuoteId: null,
+      /* Back to a standard delivery after a yard sale (row 215) — the next
+         customer is far more often a delivery than another counter sale. */
+      orderMode: "standard",
+      fulfilMethod: "delivery",
     });
     setCreditOverride(false);
     setAdjustValue("");
+    /* The last search stayed in the box and the next order started on the
+       wrong product (row 218). */
+    setProdQuery("");
+    setCatFilter("All");
   };
 
   const doSaveQuote = async () => {
@@ -737,7 +725,7 @@ export default function NewOrder() {
         <Alert tone="info" title={`Taking quote ${fromQuote.quote_number} as an order`} icon="file-text">
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <span style={{ flex: 1, minWidth: 180 }}>
-              Lines are at the quoted prices{fromQuote.valid_until < new Date().toISOString().slice(0, 10) ? " — the quote has expired, so check them" : ""}. Anything you add is priced off
+              Lines are at the quoted prices{fromQuote.valid_until < todayIso() ? " — the quote has expired, so check them" : ""}. Anything you add is priced off
               the list. Create order goes through the usual checks and marks the quote as taken.
             </span>
             <Button variant="outline" size="sm" onClick={() => ui.set({ cart: cart.map((l) => ({ ...l, quotedPrice: null })) })}>
@@ -1494,7 +1482,7 @@ export default function NewOrder() {
                 <PaymentSummary
                   lines={summaryLines}
                   total={AUD(total)}
-                  paymentStatus={yard ? "paid" : effectiveCustomer?.billing === "account" ? "invoiced" : "pending"}
+                  paymentStatus={effectiveCustomer?.billing === "account" ? "invoiced" : yard ? "paid" : "pending"}
                   paymentType={
                     yard && !ui.yardCustomer
                       ? "Prepaid"

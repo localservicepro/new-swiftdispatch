@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { dedupeById } from "../lib/domain";
+import { dedupeById, todayIso } from "../lib/domain";
 import type { MyobSettings } from "../lib/myob";
 import type {
   BusinessSettings,
@@ -108,7 +108,7 @@ interface AppState {
   patch: <K extends keyof AppState>(k: K, v: AppState[K]) => void;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 
 /* How much of the order book the app loads before it will let anyone in.
    Sixty days covers what a dispatcher actually looks at — plus every order

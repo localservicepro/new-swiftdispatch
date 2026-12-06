@@ -7,6 +7,7 @@
    answers and only one of them should quietly charge nothing. */
 
 import { supabase } from "../lib/supabase";
+import { todayIso } from "../lib/domain";
 import { useApp } from "../store/store";
 import { suburbReferences } from "./api";
 import { downloadCsv, readCsvTable, readMoney, toCsv } from "../lib/csv";
@@ -31,7 +32,7 @@ export function exportSuburbsCsv(): number {
       x.delivery_fee === null || x.delivery_fee === undefined ? "" : x.delivery_fee,
       x.active ? "Yes" : "No",
     ]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   downloadCsv(`suburbs-${today}.csv`, toCsv(SUBURB_COLUMNS, rows));
   return rows.length;
 }

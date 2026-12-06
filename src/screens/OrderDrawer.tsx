@@ -1,5 +1,6 @@
 import React from "react";
 import DraftTextarea from "./DraftTextarea";
+import AdjustmentEditor from "./AdjustmentEditor";
 import { useApp } from "../store/store";
 import { useUi, nextStatusOptions } from "../store/ui";
 import {
@@ -583,6 +584,12 @@ export default function OrderDrawer() {
                       <div style={{ display: "flex", flexDirection: "column", gap: 5, paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
                         <Row label="Goods" value={AUD(goodsOf(items))} />
                         <Row label="Delivery" value={AUD(editTarget.method === "delivery" ? feeOf(editTarget, suburbs, paySettings) : 0)} />
+                        {adjustmentOf(editTarget, goodsOf(items)) !== 0 && (
+                          <Row
+                            label={adjustmentOf(editTarget, goodsOf(items)) < 0 ? "Discount" : "Amendment"}
+                            value={(adjustmentOf(editTarget, goodsOf(items)) < 0 ? "−" : "+") + AUD(Math.abs(adjustmentOf(editTarget, goodsOf(items))))}
+                          />
+                        )}
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 600, paddingTop: 4 }}>
                           <span style={{ color: "var(--text-primary)" }}>Total incl. GST</span>
                           <span className="tabular" style={{ color: "var(--text-primary)" }}>
@@ -609,6 +616,14 @@ export default function OrderDrawer() {
 
                   {!isMaster && sel && (
                     <>
+                      <Card title="Adjustment" subtitle="A discount or amendment on this order's goods" padding="default">
+                        <AdjustmentEditor
+                          key={sel.id}
+                          order={sel}
+                          goods={goodsOf(items)}
+                          onSave={(patch) => patchOrder(sel.id, patch)}
+                        />
+                      </Card>
                       <PaymentSummary {...paymentSummaryProps(sel)} />
                       <Card title="Settlement" padding="default">
                         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

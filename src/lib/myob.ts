@@ -88,13 +88,13 @@ export const DESCRIPTION_TOKENS: { token: string; what: string }[] = [
 
 /* MYOB descriptions are written the way the yard says them: "1/2M", "1 1/2M",
    "4M" for bulk, whole numbers for anything counted. */
-const QUARTERS: Record<string, string> = { "0.25": "1/4", "0.5": "1/2", "0.75": "3/4" };
+const QUARTERS: Record<string, string> = { "0.125": "1/8", "0.25": "1/4", "0.375": "3/8", "0.5": "1/2", "0.625": "5/8", "0.75": "3/4", "0.875": "7/8" };
 
 export const myobQty = (qty: number, unit: string): string => {
   const n = Number(qty) || 0;
   if (unit !== "m³" && unit !== "t") return String(Math.round(n * 100) / 100);
   const whole = Math.floor(n);
-  const frac = QUARTERS[String(Math.round((n - whole) * 100) / 100)];
+  const frac = QUARTERS[String(Math.round((n - whole) * 1000) / 1000)];
   if (!frac) return String(Math.round(n * 100) / 100);
   return whole ? `${whole} ${frac}` : frac;
 };

@@ -3,7 +3,7 @@
 
 import { supabase } from "../lib/supabase";
 import { persist, useApp, type DeliveryDraft, type CartLine } from "../store/store";
-import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, dedupeById } from "../lib/domain";
+import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, dedupeById, localIso } from "../lib/domain";
 import { pushBlockers, readyForMyob } from "../lib/myob";
 import { pushContextFor, pushOrdersToMyob } from "./myob";
 import { invoiceDocument, invoiceSheet, invoiceTitle } from "../print/invoice";
@@ -304,7 +304,9 @@ export async function createOrder(input: CreateOrderInput): Promise<Order | null
     method: input.method,
     payment_type,
     payment_method: (input.settleMethod as Order["payment_method"]) || null,
-    payment_status: (input.mode === "yardsale" ? "paid" : payment_type === "prepaid" ? "pending" : "invoiced") as Order["payment_status"],
+    /* A yard sale is paid at the counter — unless it went on the account, in
+       which case it is on the statement like any other order (row 213). */
+    payment_status: (payment_type !== "prepaid" ? "invoiced" : input.mode === "yardsale" ? "paid" : "pending") as Order["payment_status"],
     po_number: input.poNumber || null,
     order_notes: input.orderNotes || null,
     delivery_notes: input.deliveryNotes || null,
@@ -491,7 +493,7 @@ export async function createQuote(input: CreateOrderInput): Promise<Quote | null
     adjustment_value: input.adjustmentValue,
     fuel_surcharge: isDelivery ? input.fuelSurcharge : 0,
     quoted_total: 0,
-    valid_until: until.toISOString().slice(0, 10),
+    valid_until: localIso(until),
     created_by: s.user?.id || null,
   };
   const lines = itemRows.map((i) => ({ ...i, line_total: Math.round(i.qty * i.unit_price * 100) / 100 })) as QuoteItem[];
@@ -1152,11 +1154,21 @@ export interface NewCustomerInput {
   suburbId: string | null;
 }
 
+/* Account numbers come from a sequence on the database, so two desks adding
+   customers in the same minute cannot be handed the same one (row 196). The
+   old way — highest number this browser had loaded, plus seven — is kept only
+   as a fallback for when the database cannot be reached, and the insert's
+   unique constraint still catches a clash. */
+export async function nextAccountNumber(): Promise<string> {
+  const { data, error } = await supabase.rpc("next_account_number");
+  if (!error && data) return String(data);
+  console.warn("[SwiftDispatch] next_account_number failed, numbering locally", error?.message);
+  return String(Math.max(10800, ...S().customers.map((c) => Number(c.account_number) || 0)) + 7);
+}
+
 export async function createCustomer(input: NewCustomerInput): Promise<Customer | null> {
   const s = S();
-  const acct = String(
-    Math.max(10800, ...s.customers.map((c) => Number(c.account_number) || 0)) + 7
-  );
+  const acct = await nextAccountNumber();
   const id = uuid();
   const row = {
     id,

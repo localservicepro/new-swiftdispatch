@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { qtyText, shortDate, STATUS_ACCENT } from "../lib/domain";
+import { qtyText, shortDate, STATUS_ACCENT, localIso, todayIso } from "../lib/domain";
 import { mapsDirectionsUrl, mapsSearchUrl } from "../lib/googleMaps";
 import type { Order, OrderItem, Product, Suburb } from "../lib/types";
 import { Button, Icon, StatusBadge } from "../design-system/components.js";
@@ -165,7 +165,7 @@ function DriverApp({ driver, onSignOut }: { driver: DriverUser; onSignOut: () =>
     [orders]
   );
   const deliveredToday = orders.filter(
-    (o) => o.status === "delivered" && o.pod_at && o.pod_at.slice(0, 10) === new Date().toISOString().slice(0, 10)
+    (o) => o.status === "delivered" && o.pod_at && localIso(new Date(o.pod_at)) === todayIso()
   );
   const sel = selId ? orders.find((o) => o.id === selId) : null;
 

@@ -14,7 +14,7 @@ const PRODUCT_ACTION: Record<string, string> = {
 import { useApp } from "../store/store";
 import { useUi } from "../store/ui";
 import { PickerField } from "./DateWindowPicker";
-import { AUD, qtyText, soldIn, unitFor, unitOf, unitPrice, UNITS, dmy, productMatches } from "../lib/domain";
+import { AUD, qtyText, soldIn, unitFor, unitOf, unitPrice, UNITS, dmy, productMatches, todayIso } from "../lib/domain";
 import type { Product, ProductUnit } from "../lib/types";
 import { addCategory, createSpecial, deleteProduct, removeCategory, removeSpecial, renameCategory, toggleSpecial, upsertProduct } from "../data/api";
 import { Alert, Badge, Button, Card, Checkbox, DataTable, EmptyState, Icon, Input, Select, Switch, Tabs, Textarea } from "../design-system/components.js";
@@ -70,7 +70,7 @@ export default function Products() {
 
   const catName = (id: string | null) => categories.find((c) => c.id === id)?.name || "—";
   const priceOf = (p: Product) => unitPrice(p, specials, () => null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   const isLive = (s: (typeof specials)[number]) =>
     s.active && (!s.from_date || today >= s.from_date) && (!s.to_date || today <= s.to_date);
   const activeSpecials = specials.filter(isLive);

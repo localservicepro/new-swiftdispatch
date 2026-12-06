@@ -12,7 +12,7 @@
 import { supabase } from "../lib/supabase";
 import { useApp } from "../store/store";
 import { downloadCsv, readCsvTable, readMoney, toCsv } from "../lib/csv";
-import { UNITS } from "../lib/domain";
+import { UNITS, todayIso } from "../lib/domain";
 import type { Product, ProductUnit } from "../lib/types";
 
 const S = () => useApp.getState();
@@ -63,7 +63,7 @@ export function exportProductsCsv(): number {
       });
     });
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   downloadCsv(`products-${today}.csv`, toCsv(PRODUCT_COLUMNS, rows));
   return rows.length;
 }

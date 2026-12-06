@@ -27,7 +27,7 @@ import {
   previewDescription,
   type MyobSettings as MyobSettingsRow,
 } from "../lib/myob";
-import { AUD, orderTotal } from "../lib/domain";
+import { AUD, orderTotal, todayIso } from "../lib/domain";
 import type { Order } from "../lib/types";
 import { Alert, Badge, Button, Card, Icon, Input, Select, Switch, Textarea } from "../design-system/components.js";
 
@@ -41,7 +41,7 @@ const SAMPLE_ORDER = {
   suburb_id: null,
   delivery_fee: 45,
   fee_source: "manual",
-  delivery_date: new Date().toISOString().slice(0, 10),
+  delivery_date: todayIso(),
   placed_at: new Date().toISOString(),
   po_number: "AU46-340237.212",
   order_notes: "Leave beside the shed",

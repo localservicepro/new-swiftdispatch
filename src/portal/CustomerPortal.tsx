@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { AUD, AUD0, dmy, fuelOf, resolvedSuburbFee, suburbRate, unitPrice } from "../lib/domain";
+import { AUD, AUD0, dmy, fuelOf, resolvedSuburbFee, suburbRate, unitPrice, todayIso } from "../lib/domain";
 import type { Customer, CustomerSite, Order, OrderItem, PaymentSettings, Product, ProductCategory, Special, Suburb } from "../lib/types";
 import {
   AddressBlock,
@@ -164,7 +164,7 @@ function PortalApp({ user, onSignOut }: { user: PortalUser; onSignOut: () => voi
   const [prodCat, setProdCat] = useState("All");
   const [method, setMethod] = useState<"delivery" | "pickup">("delivery");
   const [siteChoice, setSiteChoice] = useState<string>("");
-  const [reqDate, setReqDate] = useState(dmy(new Date().toISOString().slice(0, 10)));
+  const [reqDate, setReqDate] = useState(dmy(todayIso()));
   const [reqWindow, setReqWindow] = useState("07:00 – 11:00");
   const [poRef, setPoRef] = useState("");
   const [orderNotes, setOrderNotes] = useState("");

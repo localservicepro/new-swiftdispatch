@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useApp } from "../store/store";
-import { AUD, qtyText } from "../lib/domain";
+import { AUD, qtyText, todayIso } from "../lib/domain";
 import { Button, Card, DataTable, Select } from "../design-system/components.js";
 import HistoryNotice from "./HistoryNotice";
 import ProductFilter from "./ProductFilter";
@@ -51,7 +51,7 @@ export default function Reports() {
        keyed on the delivery date, because a load booked for Thursday is the
        thing that decides whether a quarry truck is ordered on Wednesday. */
     if (report === "Item movement — out and still to go") {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayIso();
       const agg: Record<
         string,
         { product: string; unit: string; gone: number; toGo: number; orders: Set<string>; revenue: number }

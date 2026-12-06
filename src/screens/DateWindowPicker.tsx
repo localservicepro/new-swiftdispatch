@@ -146,7 +146,15 @@ export default function DateWindowPicker() {
                 );
               })}
             </div>
-            <Button variant="ghost" size="sm" onClick={() => setView({ y: now.getFullYear(), m: now.getMonth() })}>
+            {/* Picks today, not just scrolls to it (row 188). */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setView({ y: now.getFullYear(), m: now.getMonth() });
+                pick(`${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`);
+              }}
+            >
               Today
             </Button>
           </div>

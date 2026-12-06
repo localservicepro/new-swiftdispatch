@@ -29,7 +29,7 @@ export interface UnitRule {
 }
 
 export const UNITS: Record<ProductUnit, UnitRule> = {
-  "m³": { step: 0.25, min: 0.25, decimals: 2, label: "cubic metre", divisible: true },
+  "m³": { step: 0.125, min: 0.125, decimals: 3, label: "cubic metre", divisible: true },
   t: { step: 0.5, min: 0.5, decimals: 2, label: "tonne", divisible: true },
   kg: { step: 5, min: 5, decimals: 0, label: "kilogram", divisible: true },
   bag: { step: 1, min: 1, decimals: 0, label: "bag", divisible: false },
@@ -93,10 +93,20 @@ export const shortDate = (iso: string | null | undefined) => {
   return `${DAY[d.getDay()]} ${String(d.getDate()).padStart(2, "0")} ${MONTH[d.getMonth()]}`;
 };
 
+/* A calendar date in the yard's own day, as YYYY-MM-DD. The ISO string of a
+   Date is UTC, and Melbourne is ten or eleven hours ahead of it, so taking
+   the first ten characters put every order placed before about eleven in the
+   morning on yesterday's date — and Monday morning's orders on a Sunday in
+   the export (rows 197, 212, 234). The stored timestamps were always right;
+   only the reading of them was not. */
+export const localIso = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const todayIso = () => localIso();
+
 export const placedText = (ts: string) => {
   const d = new Date(ts);
   return (
-    dmy(d.toISOString().slice(0, 10)).slice(0, 5) +
+    dmy(localIso(d)).slice(0, 5) +
     "/" +
     d.getFullYear() +
     " " +
@@ -112,7 +122,7 @@ export const unitPrice = (
   categoryNameById: (id: string | null) => string | null
 ): number => {
   if (!p) return 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   let best = p.price;
   for (const s of specials) {
     if (!s.active) continue;
@@ -439,9 +449,12 @@ export const productPopularity = (orderItems: Record<string, OrderItem[]>): Map<
 
 /* Search-result order for products: what was typed at the start of the name
    first, then the most-ordered, then the alphabet. */
-export const rankProducts = <T extends { name: string }>(hits: T[], q: string, pop: Map<string, number>, idOf: (p: T) => string): T[] =>
+export const rankProducts = <T extends { name: string; sku?: string | null }>(hits: T[], q: string, pop: Map<string, number>, idOf: (p: T) => string): T[] =>
   [...hits].sort(
     (a, b) =>
+      /* Typing a SKU means that product, not whichever name happens to start
+         the same way — "0.5*WBS" was landing on the wrong line (row 189). */
+      Number((b.sku || "").toLowerCase() === q) - Number((a.sku || "").toLowerCase() === q) ||
       Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) ||
       (pop.get(idOf(b)) || 0) - (pop.get(idOf(a)) || 0) ||
       a.name.localeCompare(b.name)
@@ -517,9 +530,9 @@ export const productMatches = (p: Pick<Product, "name" | "sku">, query: string):
    stored, so nothing has to run overnight to keep it true; a quote already
    taken as an order or turned down is past expiring. */
 export type QuoteState = Quote["status"] | "expired";
-export const quoteState = (q: Pick<Quote, "status" | "valid_until">, todayIso = new Date().toISOString().slice(0, 10)): QuoteState => {
+export const quoteState = (q: Pick<Quote, "status" | "valid_until">, todayIso_ = todayIso()): QuoteState => {
   if (q.status === "converted" || q.status === "declined") return q.status;
-  return q.valid_until < todayIso ? "expired" : q.status;
+  return q.valid_until < todayIso_ ? "expired" : q.status;
 };
 
 export const QUOTE_STATE_LABEL: Record<QuoteState, string> = {

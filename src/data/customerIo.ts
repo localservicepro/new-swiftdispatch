@@ -11,6 +11,8 @@
    rejected with the reason on it. */
 
 import { supabase } from "../lib/supabase";
+import { todayIso } from "../lib/domain";
+import { nextAccountNumber } from "./api";
 import { useApp } from "../store/store";
 import { downloadCsv, readCsvTable, readMoney, toCsv } from "../lib/csv";
 import type { Customer, CustomerContact, CustomerEntity, CustomerTier } from "../lib/types";
@@ -79,7 +81,7 @@ export function exportCustomersCsv(): number {
           rows.push(["", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ct.name, ct.phone || "", ct.email || "", c.account_number]);
         });
     });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIso();
   downloadCsv(`customers-${today}.csv`, toCsv(CUSTOMER_COLUMNS, rows));
   return rows.length;
 }
@@ -331,10 +333,9 @@ export async function applyCustomerImport(plan: ImportPlan): Promise<ImportResul
   const s = S();
   const result: ImportResult = { created: 0, updated: 0, failed: [] };
 
-  /* New account numbers are allocated from the top of the existing range, the
-     same step the Add customer form uses, so an import cannot collide with a
-     number the yard is about to hand out. */
-  let nextAccount = Math.max(10800, ...s.customers.map((c) => Number(c.account_number) || 0));
+  /* New account numbers come from the same database sequence the Add customer
+     form uses, so an import cannot collide with a number another desk is
+     handing out at the same moment. */
 
   /* Account number -> customer id, filled in as accounts are written so the
      contact rows that follow can find the account even when this same file
@@ -371,8 +372,7 @@ export async function applyCustomerImport(plan: ImportPlan): Promise<ImportResul
     }
 
     const id = uuid();
-    const account = row.accountNumber || String((nextAccount += 7));
-    if (!row.accountNumber) nextAccount = Number(account);
+    const account = row.accountNumber || (await nextAccountNumber());
     idByAccount.set(account, id);
     const cust: Customer = {
       id,
@@ -387,7 +387,7 @@ export async function applyCustomerImport(plan: ImportPlan): Promise<ImportResul
       balance: row.values.balance ?? 0,
       stop_credit: row.values.stop_credit ?? false,
       card_on_file: false,
-      customer_since: row.values.customer_since || new Date().toISOString().slice(0, 10),
+      customer_since: row.values.customer_since || todayIso(),
       billing_street: row.values.billing_street ?? null,
       billing_suburb_id: row.values.billing_suburb_id ?? null,
       portal_enabled: row.values.portal_enabled ?? false,
