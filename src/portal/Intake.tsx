@@ -352,7 +352,9 @@ export default function Intake() {
       .then(({ data }) => setYard((data as any)?.name || YARD_NAME));
   }, []);
 
-  const complete = useMemo(() => stepOk("who") && stepOk("business"), [f]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* The business screen only exists for a business, so its check only
+     applies to one; a person with an empty business name is complete. */
+  const complete = useMemo(() => stepOk("who") && (f.kind !== "company" || stepOk("business")), [f]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     if (busy) return;
