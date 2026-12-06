@@ -1,6 +1,27 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { Button, Card, Icon, Input, Textarea } from "../design-system/components.js";
+import { PALM_LOGO_PNG } from "../print/logo";
+
+/* The yard's palm and its green, the same ones on the printed invoice, so the
+   tablet on the counter looks like it belongs to the shop and not to us. */
+const YARD_NAME = "Surrey Hills Garden Supplies";
+const BRAND: React.CSSProperties & Record<string, string> = {
+  "--brand-primary": "#3f8a1f",
+  "--brand-primary-hover": "#4c9c2a",
+  "--brand-primary-press": "#336f19",
+  "--brand-on-primary": "#ffffff",
+  "--border-accent": "rgba(140,199,62,.6)",
+  "--text-accent": "#3f8a1f",
+  "--feedback-success": "#3f8a1f",
+  "--feedback-success-bg": "rgba(140,199,62,.18)",
+  "--om-chip-active-bg": "rgba(140,199,62,.16)",
+  "--bg-app": "#f6f8f3",
+  "--surface-raised": "#f1f5ec",
+  "--surface-active": "#e4eed8",
+  "--border-default": "#cfdac0",
+};
+const PALM_GREEN = "#8CC73E";
 
 /* The intake page — #/intake.
 
@@ -35,6 +56,7 @@ const LANGS: { id: Lang; label: string; choose: string; rtl?: boolean }[] = [
 const KIOSK_RESET_MS = 90000;
 
 type Strings = {
+  welcome: string;
   title: string;
   intro: string;
   language: string;
@@ -65,6 +87,7 @@ type Strings = {
 
 const T: Record<Lang, Strings> = {
   en: {
+    welcome: "Welcome",
     title: "Your details",
     intro: "Fill this in once. You will get a short code — show it at the counter or read it out over the phone and we will have everything ready.",
     language: "Language",
@@ -93,6 +116,7 @@ const T: Record<Lang, Strings> = {
     optional: "optional",
   },
   zh: {
+    welcome: "欢迎光临",
     title: "您的资料",
     intro: "只需填写一次。您会收到一个简短的代码——在柜台出示或在电话中读出，我们就能立即找到您的资料。",
     language: "语言",
@@ -121,6 +145,7 @@ const T: Record<Lang, Strings> = {
     optional: "选填",
   },
   vi: {
+    welcome: "Chào mừng quý khách",
     title: "Thông tin của bạn",
     intro: "Chỉ cần điền một lần. Bạn sẽ nhận được một mã ngắn — đưa mã này ở quầy hoặc đọc qua điện thoại và chúng tôi sẽ có sẵn mọi thứ.",
     language: "Ngôn ngữ",
@@ -149,6 +174,7 @@ const T: Record<Lang, Strings> = {
     optional: "không bắt buộc",
   },
   el: {
+    welcome: "Καλώς ήρθατε",
     title: "Τα στοιχεία σας",
     intro: "Συμπληρώστε το μία φορά. Θα λάβετε έναν σύντομο κωδικό — δείξτε τον στο ταμείο ή πείτε τον στο τηλέφωνο και θα έχουμε όλα έτοιμα.",
     language: "Γλώσσα",
@@ -177,6 +203,7 @@ const T: Record<Lang, Strings> = {
     optional: "προαιρετικό",
   },
   it: {
+    welcome: "Benvenuti",
     title: "I tuoi dati",
     intro: "Compila una sola volta. Riceverai un codice breve: mostralo al banco o leggilo al telefono e avremo già tutto pronto.",
     language: "Lingua",
@@ -205,6 +232,7 @@ const T: Record<Lang, Strings> = {
     optional: "facoltativo",
   },
   ar: {
+    welcome: "أهلاً وسهلاً",
     title: "بياناتك",
     intro: "املأ هذا النموذج مرة واحدة. ستحصل على رمز قصير — أظهره عند المنضدة أو اقرأه عبر الهاتف وسيكون كل شيء جاهزاً.",
     language: "اللغة",
@@ -233,6 +261,7 @@ const T: Record<Lang, Strings> = {
     optional: "اختياري",
   },
   hi: {
+    welcome: "स्वागत है",
     title: "आपकी जानकारी",
     intro: "इसे एक बार भरें। आपको एक छोटा कोड मिलेगा — काउंटर पर दिखाएँ या फ़ोन पर बताएँ, और सब कुछ तैयार मिलेगा।",
     language: "भाषा",
@@ -270,7 +299,7 @@ export default function Intake() {
   const [lang, setLang] = useState<Lang>("en");
   const t = T[lang];
   const rtl = !!LANGS.find((l) => l.id === lang)?.rtl;
-  const [yard, setYard] = useState<string>("");
+  const [yard, setYard] = useState<string>(YARD_NAME);
   const [f, setF] = useState({ name: "", phone: "", email: "", company: "", tradingAs: "", abn: "", street: "", suburb: "", notes: "", kind: "person" as "person" | "company" });
   const patch = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
   const [busy, setBusy] = useState(false);
@@ -283,7 +312,7 @@ export default function Intake() {
       .select("name")
       .limit(1)
       .maybeSingle()
-      .then(({ data }) => setYard((data as any)?.name || ""));
+      .then(({ data }) => setYard((data as any)?.name || YARD_NAME));
   }, []);
 
   const complete = useMemo(() => !!f.name.trim() && (!!f.phone.trim() || !!f.email.trim()), [f]);
@@ -339,15 +368,20 @@ export default function Intake() {
 
   return (
     <div
-      data-theme="dark"
+      data-theme="light"
       dir={rtl ? "rtl" : "ltr"}
-      style={{ width: "100%", minHeight: "100vh", background: "var(--bg-app)", color: "var(--text-body)", fontFamily: "Inter, system-ui, sans-serif", fontSize: 15, display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px 48px" }}
+      style={{ ...BRAND, position: "relative", width: "100%", minHeight: "100vh", background: "var(--bg-app)", color: "var(--text-body)", fontFamily: "Inter, system-ui, sans-serif", fontSize: 15, display: "flex", flexDirection: "column", alignItems: "center", padding: "0 16px 48px" }}
     >
-      <div style={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* A band of the yard's green across the top, like the stripe on their invoice. */}
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 6, background: PALM_GREEN }} />
+      <div style={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", gap: 16, paddingTop: 28 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <img src="/swiftdispatch-mark.png" alt="" style={{ height: 32, width: 32, objectFit: "contain" }} />
-            <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)" }}>{yard || " "}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <img src={PALM_LOGO_PNG} alt="" style={{ height: 44, width: 44, objectFit: "contain" }} />
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{yard}</div>
+              <div style={{ fontSize: 12, color: "var(--text-faint)" }}>682 Canterbury Road, Surrey Hills</div>
+            </div>
           </div>
           {stage === "form" && (
             <button
@@ -363,9 +397,19 @@ export default function Intake() {
 
         {stage === "language" ? (
           <Card padding="default">
-            <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "8px 0" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18, padding: "8px 0" }}>
+              <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+                <img src={PALM_LOGO_PNG} alt="" style={{ height: 72, width: 72, objectFit: "contain" }} />
+                <div style={{ fontSize: 26, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.02em", lineHeight: 1.2 }}>
+                  {T.en.welcome} to {yard}
+                </div>
+                <div style={{ fontSize: 14, color: "var(--text-muted)", maxWidth: 400, textWrap: "pretty" as any }}>
+                  New here? Tell us who you are and where to deliver, and we will have it ready at the counter and on the phone.
+                </div>
+              </div>
+              <div style={{ height: 1, background: "var(--border-subtle)" }} />
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: 22, fontWeight: 600, color: "var(--text-primary)" }}>{LANGS[0].choose}</div>
+                <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text-primary)" }}>{LANGS[0].choose}</div>
                 <div style={{ fontSize: 13, color: "var(--text-faint)", marginTop: 6, lineHeight: 1.7, textWrap: "pretty" as any }}>
                   {LANGS.slice(1).map((l) => l.choose).join(" · ")}
                 </div>
@@ -377,7 +421,7 @@ export default function Intake() {
                     type="button"
                     lang={l.id}
                     onClick={() => pick(l.id)}
-                    style={{ cursor: "pointer", font: "inherit", fontSize: 18, fontWeight: 600, padding: "22px 10px", borderRadius: 12, border: "1px solid var(--border-default)", background: "var(--surface-raised)", color: "var(--text-primary)" }}
+                    style={{ cursor: "pointer", font: "inherit", fontSize: 18, fontWeight: 600, padding: "22px 10px", borderRadius: 12, border: "1.5px solid var(--border-default)", background: "#ffffff", color: "var(--text-primary)", boxShadow: "0 1px 2px rgba(13,20,36,.05)" }}
                   >
                     {l.label}
                   </button>
@@ -388,8 +432,10 @@ export default function Intake() {
         ) : stage === "done" && code ? (
           <Card padding="default">
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center", padding: "12px 0" }}>
-              <Icon name="check" size={28} color="var(--feedback-success)" />
-              <div style={{ fontSize: 22, fontWeight: 600, color: "var(--text-primary)" }}>{t.thanks}</div>
+              <div style={{ width: 56, height: 56, borderRadius: 28, background: "var(--feedback-success-bg)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Icon name="check" size={28} color="var(--feedback-success)" />
+              </div>
+              <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)" }}>{t.thanks}</div>
               <div style={{ fontSize: 13, color: "var(--text-muted)" }}>{t.yourCode}</div>
               <div className="tabular" style={{ fontSize: 44, fontWeight: 700, letterSpacing: ".12em", color: "var(--brand-primary)", fontFamily: "'JetBrains Mono', monospace" }} aria-label={t.yourCode}>
                 {showCode(code)}
@@ -404,7 +450,8 @@ export default function Intake() {
           <Card padding="default">
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div>
-                <div style={{ fontSize: 20, fontWeight: 600, color: "var(--text-primary)" }}>{t.title}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".1em", color: "var(--brand-primary)", marginBottom: 4 }}>{t.welcome}</div>
+                <div style={{ fontSize: 22, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.title}</div>
                 <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4, textWrap: "pretty" as any }}>{t.intro}</div>
               </div>
 
