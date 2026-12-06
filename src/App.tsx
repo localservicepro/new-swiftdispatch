@@ -505,12 +505,15 @@ export default function App() {
 
 
 /* The reference code from the tablet, typed where the counter already is
-   (the top bar) rather than under Customers. Six characters; Enter or Start
-   order opens a new order with Add a customer already filled in. */
+   (the top bar) rather than under Customers. A small search-style field:
+   six characters, Enter, and a new order opens with Add a customer already
+   filled in. On a narrow screen it folds to a button that opens the field. */
 function CodeEntry({ tight, onCode }: { tight: boolean; onCode: (code: string) => void }) {
   const [open, setOpen] = React.useState(false);
   const [code, setCode] = React.useState("");
+  const [focus, setFocus] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -524,17 +527,89 @@ function CodeEntry({ tight, onCode }: { tight: boolean; onCode: (code: string) =
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+  const ready = isIntakeCode(code);
   const go = () => {
-    if (!isIntakeCode(code)) return;
+    if (!ready) return;
     onCode(code.replace(/[-\s]/g, "").toUpperCase());
     setCode("");
     setOpen(false);
+    inputRef.current?.blur();
   };
+  const field = (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        height: 32,
+        padding: "0 6px 0 10px",
+        borderRadius: 8,
+        border: `1px solid ${focus ? "var(--border-accent)" : "var(--border-default)"}`,
+        background: "var(--surface-raised)",
+        boxShadow: focus ? "0 0 0 3px color-mix(in srgb, var(--brand-primary) 18%, transparent)" : "none",
+        width: tight ? "100%" : 176,
+      }}
+    >
+      <Icon name="badge-check" size={14} color={ready ? "var(--brand-primary)" : "var(--text-faint)"} />
+      <input
+        ref={inputRef}
+        autoFocus={tight}
+        value={code}
+        onChange={(e) => setCode(e.target.value.toUpperCase())}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") go();
+          if (e.key === "Escape") setCode("");
+        }}
+        onFocus={() => setFocus(true)}
+        onBlur={() => setFocus(false)}
+        placeholder="Code, then Enter"
+        aria-label="Reference code"
+        title="The customer's reference code from the tablet — type it and press Enter to start their order"
+        maxLength={7}
+        spellCheck={false}
+        autoComplete="off"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          font: "inherit",
+          fontSize: 13,
+          fontFamily: code ? "'JetBrains Mono', monospace" : "inherit",
+          letterSpacing: code ? ".1em" : 0,
+          border: "none",
+          outline: "none",
+          background: "transparent",
+          color: "var(--text-primary)",
+          padding: 0,
+        }}
+      />
+      <button
+        type="button"
+        onClick={go}
+        disabled={!ready}
+        title="Start their order"
+        aria-label="Start their order"
+        style={{
+          cursor: ready ? "pointer" : "default",
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          border: "none",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: ready ? "var(--brand-primary)" : "transparent",
+          color: ready ? "#fff" : "var(--text-faint)",
+          padding: 0,
+        }}
+      >
+        <Icon name="arrow-right" size={13} />
+      </button>
+    </div>
+  );
+  if (!tight) return field;
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <Button variant="secondary" size="sm" iconLeft="badge-check" title="Customer's reference code from the tablet" onClick={() => setOpen((o) => !o)}>
-        {tight ? "" : "Code"}
-      </Button>
+      <Button variant="secondary" size="sm" iconLeft="badge-check" title="Customer's reference code from the tablet" onClick={() => setOpen((o) => !o)} />
       {open && (
         <div
           style={{
@@ -542,44 +617,15 @@ function CodeEntry({ tight, onCode }: { tight: boolean; onCode: (code: string) =
             top: "calc(100% + 6px)",
             right: 0,
             zIndex: 40,
-            width: 280,
-            padding: 12,
+            width: 240,
+            padding: 8,
             borderRadius: 10,
             background: "var(--surface-raised)",
             border: "1px solid var(--border-default)",
             boxShadow: "0 8px 24px rgba(0,0,0,.18)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>Reference code</div>
-          <div style={{ fontSize: 11, color: "var(--text-muted)" }}>The six characters the customer got on the tablet or was texted.</div>
-          <input
-            autoFocus
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            onKeyDown={(e) => e.key === "Enter" && go()}
-            placeholder="AB1-2CD"
-            aria-label="Reference code"
-            maxLength={7}
-            style={{
-              font: "inherit",
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: 18,
-              letterSpacing: ".12em",
-              textAlign: "center",
-              padding: "8px 10px",
-              borderRadius: 8,
-              border: "1px solid var(--border-default)",
-              background: "var(--bg-app)",
-              color: "var(--text-primary)",
-              outline: "none",
-            }}
-          />
-          <Button variant="primary" size="sm" fullWidth iconLeft="plus" disabled={!isIntakeCode(code)} onClick={go}>
-            Start their order
-          </Button>
+          {field}
         </div>
       )}
     </div>
