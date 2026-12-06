@@ -238,7 +238,9 @@ export default function BoardList({
               <td style={{ ...td, fontWeight: 600, color: "var(--text-primary)", lineHeight: 1.45 }}>
                 {delivery ? (
                   <>
-                    <div style={{ whiteSpace: "normal" }}>{o.street || <span style={{ fontWeight: 400, color: "var(--text-faint)" }}>No street</span>}</div>
+                    <div title={o.street || undefined} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: tight ? 160 : 220 }}>
+                      {o.street || <span style={{ fontWeight: 400, color: "var(--text-faint)" }}>No street</span>}
+                    </div>
                     {suburb && <div>{suburb}</div>}
                   </>
                 ) : (
