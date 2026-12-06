@@ -93,16 +93,16 @@ export const shortDate = (iso: string | null | undefined) => {
   return `${DAY[d.getDay()]} ${String(d.getDate()).padStart(2, "0")} ${MONTH[d.getMonth()]}`;
 };
 
-/* The business runs on Perth time, wherever the browser happens to be. Every
+/* The business runs on Melbourne time, wherever the browser happens to be. Every
    calendar date read from a timestamp goes through here, so a laptop in the
    office, a driver's phone and a server in UTC all agree on what "today" is.
    The stored timestamps stay UTC; only the reading of them is pinned.
 
    Reading the first ten characters of an ISO string gave the UTC date, which
-   put every order placed before about eight in the morning on yesterday's
+   put every order placed before about eleven in the morning on yesterday's
    date — and Monday morning's orders on a Sunday in the export (rows 197,
    212, 234). */
-export const BUSINESS_TZ = "Australia/Perth";
+export const BUSINESS_TZ = "Australia/Melbourne";
 
 const CLOCK = new Intl.DateTimeFormat("en-AU", {
   timeZone: BUSINESS_TZ,
