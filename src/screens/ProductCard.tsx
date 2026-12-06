@@ -169,6 +169,7 @@ export function CatalogueBadges({ p, onSpecial }: { p: Product; onSpecial: boole
     <>
       {onSpecial && <Badge tone="success">Special</Badge>}
       {!p.active && <Badge tone="neutral">Inactive</Badge>}
+      {p.active && p.portal_hidden && <Badge tone="neutral" icon="eye-off">Off the portal</Badge>}
       {p.kind === "variable" && <Badge tone="info">{(p.variants || []).length} variants</Badge>}
     </>
   );

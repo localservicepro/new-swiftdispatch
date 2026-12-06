@@ -25,3 +25,19 @@ Actions, all `POST` with a JSON body carrying `action`:
 
 Credentials live in `myob_credentials`, which has RLS on and no policies at all,
 so only the service role can read it.
+
+## `send-invoice`
+
+Emails an invoice the browser has already rendered (row 238). The app builds
+the same HTML it prints, works out the address (the accounts contact, else the
+first contact with an email) and posts it here; this function holds the Resend
+key, sends it and stamps `orders.invoice_emailed_at`.
+
+It runs automatically when an order is finished for a customer with "Email the
+invoice when the order is finished" switched on, and from the Email invoice
+button in the order drawer for anyone else.
+
+Secrets to set once: `RESEND_API_KEY` (from resend.com) and `INVOICE_FROM`
+(the sender on a domain verified in Resend, e.g.
+`Surrey Hills Garden Supplies <accounts@example.com.au>`). Until both are set
+the function answers 503 and the app says so.

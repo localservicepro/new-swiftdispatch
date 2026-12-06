@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useApp } from "../store/store";
 import { useUi } from "../store/ui";
-import { AUD, dmy, qtyText, quoteState, QUOTE_STATE_LABEL, type QuoteState, localIso } from "../lib/domain";
+import { AUD, dmy, qtyText, quoteState, QUOTE_STATE_LABEL, type QuoteState, localIso, lineName } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL } from "../lib/types";
 import type { Customer, Quote } from "../lib/types";
 import { deleteQuote, printQuote, setQuoteStatus } from "../data/api";
@@ -246,7 +246,7 @@ export function QuoteDetail({ quote: sel, customer, onClose }: { quote: Quote; c
                     <span className="tabular" style={{ width: 16, color: "var(--text-faint)" }}>{i.delivery_letter}</span>
                   )}
                   <span style={{ flex: 1, minWidth: 0, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {p?.name || i.description || "Item"}
+                    {lineName(p, i.variant_id, i.description)}
                   </span>
                   <span className="tabular" style={{ color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                     {qtyText(Number(i.qty), p?.unit || "each")} × {AUD(Number(i.unit_price))}

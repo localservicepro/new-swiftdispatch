@@ -6,7 +6,7 @@
    payment on it: a quote is an offer, not a bill. The foot carries the terms
    from Settings instead of the driver disclaimer and signature line. */
 
-import { AUD, dmy, localIso } from "../lib/domain";
+import { AUD, dmy, localIso, lineName } from "../lib/domain";
 import type { BusinessSettings, Customer, PaymentSettings, Product, Quote, QuoteDelivery, QuoteItem, Suburb } from "../lib/types";
 import { PALM_LOGO_PNG } from "./logo";
 import { invoiceDocument } from "./invoice";
@@ -84,7 +84,7 @@ export function quoteSheet(input: QuoteSheetInput): string {
 
   const itemRow = (it: QuoteItem) => {
     const p = products.find((x) => x.id === it.product_id);
-    const name = [p?.name || it.description || "Item", p?.unit].filter(Boolean).join(" ");
+    const name = [lineName(p, it.variant_id, it.description), p?.unit].filter(Boolean).join(" ");
     return `<tr>
         <td class="prod">${esc(name)}</td>
         <td class="qty">${esc(qty(Number(it.qty)))}</td>

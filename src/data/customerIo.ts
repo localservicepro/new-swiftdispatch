@@ -402,6 +402,8 @@ export async function applyCustomerImport(plan: ImportPlan): Promise<ImportResul
       cod_default: false,
       trading_as: row.values.trading_as ?? null,
       po_required: row.values.po_required ?? false,
+      delivery_fee_override: null,
+      email_invoices: false,
       customer_since: row.values.customer_since || todayIso(),
       billing_street: row.values.billing_street ?? null,
       billing_suburb_id: row.values.billing_suburb_id ?? null,

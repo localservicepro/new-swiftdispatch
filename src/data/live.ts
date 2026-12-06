@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { useApp } from "../store/store";
-import type { Customer, CustomerContact, CustomerSite, Order, OrderItem, Payment, Product, Quote, QuoteItem, Special, Suburb, TeamMember, Truck } from "../lib/types";
+import type { Customer, CustomerContact, CustomerPrice, CustomerSite, Order, OrderItem, Payment, Product, Quote, QuoteItem, Special, Suburb, TeamMember, Truck } from "../lib/types";
 
 /* Live updates between screens.
 
@@ -129,6 +129,9 @@ export function startLive() {
         }));
         break;
       }
+      case "customer_prices":
+        set((s) => ({ customerPrices: gone ? without(s.customerPrices, id) : upsert(s.customerPrices, row as CustomerPrice) }));
+        break;
       case "suburbs":
         set((s) => ({ suburbs: gone ? without(s.suburbs, id) : upsert(s.suburbs, row as Suburb) }));
         break;
@@ -153,6 +156,7 @@ export function startLive() {
     "customers",
     "customer_contacts",
     "customer_sites",
+    "customer_prices",
     "products",
     "product_categories",
     "specials",

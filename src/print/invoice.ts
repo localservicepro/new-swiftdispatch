@@ -14,7 +14,7 @@
    with @media print rules on the app means the app's own stylesheet, dark
    theme and layout can never leak into the page that comes out. */
 
-import { AUD, adjustmentOf, dmy, feeOf, goodsOf, type DeliveryPricing, localIso } from "../lib/domain";
+import { AUD, adjustmentOf, dmy, feeOf, goodsOf, type DeliveryPricing, localIso, lineName } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL } from "../lib/types";
 import type { BusinessSettings, Customer, Order, OrderItem, PaymentSettings, Product, Suburb } from "../lib/types";
 import { PALM_LOGO_PNG } from "./logo";
@@ -148,7 +148,7 @@ export function invoiceSheet(input: InvoiceInput): string {
 
   const itemRow = (it: OrderItem) => {
     const p = products.find((x) => x.id === it.product_id);
-    const name = [p?.name || it.description || "Item", p?.unit].filter(Boolean).join(" ") + (it.backordered ? " — on backorder" : "");
+    const name = [lineName(p, it.variant_id, it.description), p?.unit].filter(Boolean).join(" ") + (it.backordered ? " — on backorder" : "");
     return `<tr>
         <td class="prod">${esc(name)}</td>
         <td class="qty">${esc(qty(Number(it.qty)))}</td>

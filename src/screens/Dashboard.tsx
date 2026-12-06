@@ -6,6 +6,7 @@ import { Alert, Card, DataTable, Select, StatCard, Tabs } from "../design-system
 
 export default function Dashboard() {
   const ui = useUi();
+  const [attnOpen, setAttnOpen] = useState<string | null>(null);
   const { orders, orderItems, suburbs, customers, products, specials, trucks, categories, paySettings } = useApp();
   const [period, setPeriod] = useState<"today" | "week" | "month">("today");
   const [metric, setMetric] = useState<"qty" | "revenue">("qty");
@@ -118,22 +119,36 @@ export default function Dashboard() {
     }));
 
   /* Needs attention — real conditions, computed live. */
-  const noBilling = live.filter((o) => custOf(o)?.billing === "account" && !o.payment_type).length;
-  const noSuburb = live.filter((o) => o.method === "delivery" && !o.suburb_id && !["delivered", "cancelled"].includes(o.status)).length;
-  const failedPayments = live.filter((o) => o.payment_status === "failed").length;
-  const stopCreditOpen = live.filter((o) => {
+  /* Each row keeps the orders behind it, so clicking the row lists them and
+     clicking one opens it (row 214). A count on its own was a number to worry
+     about with no way to act on it. */
+  const noBillingOrders = live.filter((o) => custOf(o)?.billing === "account" && !o.payment_type);
+  const noSuburbOrders = live.filter((o) => o.method === "delivery" && !o.suburb_id && !["delivered", "cancelled"].includes(o.status));
+  const failedPaymentOrders = live.filter((o) => o.payment_status === "failed");
+  const stopCreditOrders = live.filter((o) => {
     const c = custOf(o);
     return c && c.billing === "account" && (c.stop_credit || Number(c.balance) > Number(c.credit_limit)) && !["delivered", "cancelled"].includes(o.status);
-  }).length;
-  const splitsWaiting = live.filter((o) => o.kind === "split" && o.status === "loading" && !(o.truck_id && o.driver_id)).length;
+  });
+  const splitsWaitingOrders = live.filter((o) => o.kind === "split" && o.status === "loading" && !(o.truck_id && o.driver_id));
+  const noBilling = noBillingOrders.length;
 
-  const attnRows = [
-    { what: "Account orders with no billing relationship", count: String(noBilling) },
-    { what: "Addresses with no resolved suburb", count: String(noSuburb) },
-    { what: "Failed card payments", count: String(failedPayments) },
-    { what: "Customers on stop credit with open orders", count: String(stopCreditOpen) },
-    { what: "Splits waiting on truck assignment", count: String(splitsWaiting) },
+  const attnGroups = [
+    { key: "billing", what: "Account orders with no billing relationship", orders: noBillingOrders },
+    { key: "suburb", what: "Addresses with no resolved suburb", orders: noSuburbOrders },
+    { key: "failed", what: "Failed card payments", orders: failedPaymentOrders },
+    { key: "credit", what: "Customers on stop credit with open orders", orders: stopCreditOrders },
+    { key: "splits", what: "Splits waiting on truck assignment", orders: splitsWaitingOrders },
   ];
+  const attnRows = attnGroups.map((g) => ({ _key: g.key, what: g.what, count: String(g.orders.length) }));
+  const attnShown = attnGroups.find((g) => g.key === attnOpen && g.orders.length) || null;
+  const attnOrderRows = (attnShown?.orders || []).map((o) => ({
+    _order: o,
+    number: o.order_number,
+    who: custOf(o)?.name || o.walk_in_name || "Walk-in",
+    when: o.delivery_date ? shortDate(o.delivery_date) : shortDate(o.placed_at),
+    status: o.status.replace(/_/g, " "),
+    total: AUD0(orderTotal(o, orderItems[o.id] || [], suburbs, paySettings)),
+  }));
 
   const periodLabel = period === "today" ? "Today" : period === "week" ? "This week" : "This month";
   void unitPrice;
@@ -345,7 +360,7 @@ export default function Dashboard() {
               They will not appear on this month's statements until it is set. Open the list to fix them.
             </Alert>
           )}
-          <Card title="Needs attention" padding="none">
+          <Card title="Needs attention" subtitle="Click a row to see the orders behind it" padding="none">
             <div style={{ overflowX: "auto" }}>
               <DataTable
                 columns={[
@@ -354,8 +369,32 @@ export default function Dashboard() {
                 ]}
                 rows={attnRows}
                 dense
+                onRowClick={(row: any) => setAttnOpen((k) => (k === row._key ? null : row._key))}
               />
             </div>
+            {attnShown && (
+              <div style={{ borderTop: "1px solid var(--border-subtle)" }}>
+                <div style={{ padding: "8px 12px 4px", fontSize: 11, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)" }}>
+                  {attnShown.what} · click one to open it
+                </div>
+                <div style={{ overflowX: "auto" }}>
+                  <DataTable
+                    columns={[
+                      { key: "number", header: "Order", mono: true, width: 120 },
+                      { key: "who", header: "Customer" },
+                      { key: "when", header: "When", muted: true, width: 90 },
+                      { key: "status", header: "Stage", muted: true, width: 100 },
+                      { key: "total", header: "Total", numeric: true, align: "right", width: 90 },
+                    ]}
+                    rows={attnOrderRows}
+                    dense
+                    onRowClick={(row: any) =>
+                      ui.openOrderDrawer(row._order.kind === "split" ? null : row._order.id, row._order.kind === "split" ? row._order.parent_order_id : null)
+                    }
+                  />
+                </div>
+              </div>
+            )}
           </Card>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { AUD, AUD0, dmy, fuelOf, resolvedSuburbFee, suburbRate, unitPrice, todayIso, localIso } from "../lib/domain";
-import type { Customer, CustomerSite, Order, OrderItem, PaymentSettings, Product, ProductCategory, Special, Suburb } from "../lib/types";
+import { AUD, AUD0, dmy, fuelOf, resolvedSuburbFee, suburbRate, unitPrice, todayIso, localIso, agreedPrice } from "../lib/domain";
+import type { Customer, CustomerSite, Order, OrderItem, PaymentSettings, Product, ProductCategory, Special, Suburb, CustomerPrice } from "../lib/types";
 import {
   AddressBlock,
   Alert,
@@ -151,6 +151,7 @@ function PortalApp({ user, onSignOut }: { user: PortalUser; onSignOut: () => voi
   const [suburbs, setSuburbs] = useState<Suburb[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [agreed, setAgreed] = useState<CustomerPrice[]>([]);
   const [specials, setSpecials] = useState<Special[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [itemsByOrder, setItemsByOrder] = useState<Record<string, OrderItem[]>>({});
@@ -173,14 +174,15 @@ function PortalApp({ user, onSignOut }: { user: PortalUser; onSignOut: () => voi
   const [submitting, setSubmitting] = useState(false);
 
   const load = async () => {
-    const [c, st, sub, p, cat, sp, spp, o, pay] = await Promise.all([
+    const [c, st, sub, p, cat, sp, spp, cp, o, pay] = await Promise.all([
       supabase.from("customers").select("*").eq("id", user.id).maybeSingle(),
       supabase.from("customer_sites").select("*").eq("customer_id", user.id),
       supabase.from("suburbs").select("*"),
-      supabase.from("products").select("*").eq("active", true).order("sku"),
-      supabase.from("product_categories").select("*").order("sort_order"),
+      supabase.from("products").select("*").eq("active", true).eq("portal_hidden", false).order("sku"),
+      supabase.from("product_categories").select("*").eq("portal_hidden", false).order("sort_order"),
       supabase.from("specials").select("*"),
       supabase.from("special_products").select("*"),
+      supabase.from("customer_prices").select("*").eq("customer_id", user.id),
       pageAll(() =>
         supabase
           .from("orders")
@@ -197,8 +199,12 @@ function PortalApp({ user, onSignOut }: { user: PortalUser; onSignOut: () => voi
     setCust((c.data as Customer) || null);
     setSites((st.data || []) as CustomerSite[]);
     setSuburbs((sub.data || []) as Suburb[]);
-    setProducts((p.data || []) as Product[]);
-    setCategories((cat.data || []) as ProductCategory[]);
+    /* A hidden category hides everything in it (row 240); a product with no
+       category is shown on its own. */
+    const shownCats = (cat.data || []) as ProductCategory[];
+    setProducts(((p.data || []) as Product[]).filter((x) => !x.category_id || shownCats.some((k) => k.id === x.category_id)));
+    setCategories(shownCats);
+    setAgreed((cp.data || []) as CustomerPrice[]);
     setSpecials(((sp.data || []) as Special[]).map((s) => ({ ...s, product_ids: idsBySpecial[s.id] || [] })));
     setPaySettings((pay.data as PaymentSettings) || null);
     const myOrders = (o.data || []) as Order[];
@@ -222,7 +228,8 @@ function PortalApp({ user, onSignOut }: { user: PortalUser; onSignOut: () => voi
     if (!siteChoice && sites.length) setSiteChoice((sites.find((s) => s.is_default) || sites[0]).id);
   }, [sites, siteChoice]);
 
-  const priceOf = (p: Product) => unitPrice(p, specials, () => null);
+  /* The customer's agreed rate stands in for list and specials (row 229). */
+  const priceOf = (p: Product) => agreedPrice(agreed, user.id, p.id) ?? unitPrice(p, specials, () => null);
   const catName = (id: string | null) => categories.find((c) => c.id === id)?.name || "—";
   const suburbName = (id: string | null) => suburbs.find((s) => s.id === id)?.name || "";
 

@@ -3,7 +3,7 @@
 
 import { supabase } from "../lib/supabase";
 import { persist, useApp, type DeliveryDraft, type CartLine } from "../store/store";
-import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, dedupeById, localIso, todayIso, addDays, addMonths, monthStart } from "../lib/domain";
+import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, agreedPrice, dedupeById, localIso, todayIso, addDays, addMonths, monthStart, invoiceEmailOf } from "../lib/domain";
 import { pushBlockers, readyForMyob } from "../lib/myob";
 import { pushContextFor, pushOrdersToMyob } from "./myob";
 import { invoiceDocument, invoiceSheet, invoiceTitle } from "../print/invoice";
@@ -26,8 +26,7 @@ import type {
   Special,
   Suburb,
   TeamMember,
-  Truck,
-} from "../lib/types";
+  Truck, ProductCategory, CustomerPrice } from "../lib/types";
 
 const S = () => useApp.getState();
 const set = useApp.setState;
@@ -116,6 +115,77 @@ export function moveOrder(id: string, to: OrderStatus) {
   patchOrder(id, { status: to, board_rank: null });
   logActivity("order", id, "status:" + to);
   void autoPushToMyob(id);
+  void autoEmailInvoice(id);
+}
+
+/* The invoice goes out by itself when the order is finished, for customers
+   who asked for that (row 238). Once per order: a second trip through
+   Delivered does not send it twice. */
+export async function autoEmailInvoice(orderId: string) {
+  const s = S();
+  if (!s.emails.find((e) => e.key === "invoice")?.enabled) return;
+  const order = s.orders.find((o) => o.id === orderId);
+  if (!order || order.invoice_emailed_at || !finishedForInvoice(order)) return;
+  const customer = s.customers.find((c) => c.id === order.customer_id);
+  if (!customer?.email_invoices || !invoiceEmailOf(customer)) return;
+  await emailInvoice(orderId, { quiet: true });
+}
+
+/* Finished means the goods have changed hands: delivered on a truck, picked
+   up, or rung up at the counter. The same test MYOB uses. */
+export const finishedForInvoice = (o: Order): boolean => {
+  if (o.deleted_at || o.kind === "master") return false;
+  if (o.status === "cancelled" || o.status === "on_hold") return false;
+  if (o.kind === "yard_sale") return true;
+  if (o.method === "pickup") return o.status === "ready_for_pickup" || o.status === "delivered";
+  return o.status === "delivered";
+};
+
+/* Builds the invoice exactly as Print receipt would and hands it to the
+   send-invoice function with the customer's address. A split's invoice is its
+   own sheet; the master's is the combined one. */
+export async function emailInvoice(id: string, opts: { to?: string; quiet?: boolean } = {}): Promise<boolean> {
+  const s = S();
+  const order = s.orders.find((o) => o.id === id);
+  if (!order) return false;
+  const customer = s.customers.find((c) => c.id === order.customer_id);
+  const to = opts.to || invoiceEmailOf(customer);
+  if (!to) {
+    if (!opts.quiet) s.toast({ tone: "warning", title: "No email address on file", description: "Add an email to one of the customer's contacts first." });
+    return false;
+  }
+  const splits = order.kind === "master" ? splitsOf(order.id) : [];
+  const common = { products: s.products, suburbs: s.suburbs, customer, business: s.business, paySettings: s.paySettings };
+  const sheets = splits.length
+    ? [invoiceSheet({ ...common, order, items: [], groups: splits.map((o) => ({ order: o, items: s.orderItems[o.id] || [] })) })]
+    : [invoiceSheet({ ...common, order, items: s.orderItems[order.id] || [] })];
+  const html = invoiceDocument(invoiceTitle(order), sheets);
+  const subject = `${invoiceTitle(order)} from ${s.business?.name || "the yard"}`;
+  const { data, error } = await supabase.functions.invoke("send-invoice", {
+    body: { orderId: id, to, subject, html, replyTo: s.business?.email || undefined },
+  });
+  const failure = error ? await describeInvokeError(error) : (data as any)?.error ? String((data as any).error) : null;
+  if (failure) {
+    if (!opts.quiet) s.toast({ tone: "danger", title: "The invoice did not send", description: failure });
+    return false;
+  }
+  const sentAt = String((data as any)?.sentAt || new Date().toISOString());
+  patchOrderLocal(id, { invoice_emailed_at: sentAt });
+  if (!opts.quiet) s.toast({ tone: "success", title: `Invoice emailed to ${to}` });
+  logActivity("order", id, "invoice_emailed:" + to);
+  return true;
+}
+
+/* functions.invoke hides the body of a non-2xx answer behind a generic
+   message; the body is where the function says what is actually wrong. */
+async function describeInvokeError(error: any): Promise<string> {
+  try {
+    const body = await error?.context?.json?.();
+    if (body?.error) return String(body.error);
+  } catch {
+    /* fall through */
+  }
+  return String(error?.message || "Could not reach the email function.");
 }
 
 /* Settings › Integrations can have a finished sale raise itself straight away.
@@ -278,6 +348,17 @@ export interface CreateOrderInput {
    board with a flag on them until someone looks. */
 const OPENING_STATUS: OrderStatus = "preparing";
 
+/* What a cart line costs per unit, in this order of precedence: the price on
+   the quote it came from, then the customer's agreed rate (row 229), then the
+   list price with any special, for the variant chosen (row 184). */
+export const cartLinePrice = (l: CartLine, customerId: string | null): number => {
+  if (l.quotedPrice != null) return Number(l.quotedPrice);
+  const s = S();
+  const agreed = agreedPrice(s.customerPrices, customerId, l.productId);
+  if (agreed != null) return agreed;
+  return unitPrice(s.products.find((p) => p.id === l.productId), s.specials, () => null, l.variantId);
+};
+
 export async function createOrder(input: CreateOrderInput): Promise<Order | null> {
   const s = S();
   const isSplit = input.mode === "standard" && input.drafts.length > 1;
@@ -292,11 +373,10 @@ export async function createOrder(input: CreateOrderInput): Promise<Order | null
 
   /* A line off a quote keeps the price the customer was given; anything added
      since is priced off the list as usual. */
-  const priceFor = (l: CartLine) =>
-    l.quotedPrice != null ? Number(l.quotedPrice) : unitPrice(s.products.find((p) => p.id === l.productId), s.specials, () => null);
+  const priceFor = (l: CartLine) => cartLinePrice(l, input.customer?.id || null);
 
   const rows: Partial<Order>[] = [];
-  const itemRows: { order_id: string; product_id: string; qty: number; unit_price: number }[] = [];
+  const itemRows: { order_id: string; product_id: string; variant_id: string | null; qty: number; unit_price: number }[] = [];
 
   const common = {
     customer_id: input.customer?.id || null,
@@ -363,7 +443,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order | null
       } as Partial<Order>);
       input.cart
         .filter((l) => l.to === d.letter)
-        .forEach((l) => itemRows.push({ order_id: id, product_id: l.productId, qty: l.qty, unit_price: priceFor(l) }));
+        .forEach((l) => itemRows.push({ order_id: id, product_id: l.productId, variant_id: l.variantId || null, qty: l.qty, unit_price: priceFor(l) }));
     });
   } else {
     const id = uuid();
@@ -384,7 +464,7 @@ export async function createOrder(input: CreateOrderInput): Promise<Order | null
       ...common,
     } as Partial<Order>);
     input.cart.forEach((l) =>
-      itemRows.push({ order_id: id, product_id: l.productId, qty: l.qty, unit_price: priceFor(l) })
+      itemRows.push({ order_id: id, product_id: l.productId, variant_id: l.variantId || null, qty: l.qty, unit_price: priceFor(l) })
     );
   }
 
@@ -451,8 +531,7 @@ export async function createQuote(input: CreateOrderInput): Promise<Quote | null
     s.toast({ tone: "danger", title: "Could not save the quote", description: numError?.message || "No quote number came back." });
     return null;
   }
-  const priceFor = (l: CartLine) =>
-    l.quotedPrice != null ? Number(l.quotedPrice) : unitPrice(s.products.find((p) => p.id === l.productId), s.specials, () => null);
+  const priceFor = (l: CartLine) => cartLinePrice(l, input.customer?.id || null);
 
   const validDays = Math.max(1, Number(s.business?.quote_valid_days) || 30);
   const until = new Date();
@@ -473,6 +552,7 @@ export async function createQuote(input: CreateOrderInput): Promise<Quote | null
     id: uuid(),
     quote_id: id,
     product_id: l.productId,
+    variant_id: l.variantId || null,
     qty: l.qty,
     unit_price: priceFor(l),
     delivery_letter: l.to,
@@ -1302,6 +1382,35 @@ export async function addCategory(name: string) {
     .single();
   if (error) return s.toast({ tone: "danger", title: "Could not add the category", description: error.message });
   set((st) => ({ categories: [...st.categories, data as any] }));
+}
+
+/* Keeping a category off the customer portal, with everything in it (row 240). */
+export function patchCategory(id: string, patch: Partial<ProductCategory>) {
+  set((s) => ({ categories: s.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+  persist(supabase.from("product_categories").update(patch).eq("id", id), "the category");
+}
+
+/* Agreed rates (row 229): one row per customer and product. Setting a price
+   that is already on file replaces it; clearing removes the row. */
+export async function setCustomerPrice(customerId: string, productId: string, price: number) {
+  const s = S();
+  const { data, error } = await supabase
+    .from("customer_prices")
+    .upsert({ customer_id: customerId, product_id: productId, price }, { onConflict: "customer_id,product_id" })
+    .select("*")
+    .single();
+  if (error) return s.toast({ tone: "danger", title: "Could not save the rate", description: error.message });
+  const row = data as CustomerPrice;
+  set((st) => ({
+    customerPrices: st.customerPrices.some((x) => x.id === row.id)
+      ? st.customerPrices.map((x) => (x.id === row.id ? row : x))
+      : [...st.customerPrices.filter((x) => !(x.customer_id === customerId && x.product_id === productId)), row],
+  }));
+}
+
+export function removeCustomerPrice(id: string) {
+  set((s) => ({ customerPrices: s.customerPrices.filter((x) => x.id !== id) }));
+  persist(supabase.from("customer_prices").delete().eq("id", id), "the rate");
 }
 
 export function renameCategory(id: string, name: string) {

@@ -1,8 +1,8 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../design-system/components.js";
 import AnchoredPopover from "./AnchoredPopover";
 import { useApp } from "../store/store";
-import { mapsSearchUrl } from "../lib/googleMaps";
+import { fetchPlace, fetchSuggestions, hasPlacesKey, mapsSearchUrl, type PlaceSuggestion } from "../lib/googleMaps";
 import { pickableSuburbs, splitSuburbFromText } from "../lib/domain";
 import type { Suburb } from "../lib/types";
 
@@ -24,7 +24,14 @@ import type { Suburb } from "../lib/types";
 
    Typing a whole suburb name at the end of the address and moving on does the
    same thing without a click, which is what the new-customer form was missing.
-   Fees only ever come from the suburb (§5.8); the street is just words. */
+   Fees only ever come from the suburb (§5.8); the street is just words.
+
+   Street-level matching came back by request (row 224): a street typed with a
+   spelling Google can correct is offered underneath our own matches, drawn in
+   this same list rather than Google's own dropdown, and restricted to
+   Victoria. Picking one fills the street and sets the suburb from our list.
+   Nothing is fetched until three characters are typed, and the yard's own
+   suburbs and addresses always sit above whatever Google suggests. */
 export default function AddressSearch({
   label = "Street",
   street,
@@ -50,7 +57,30 @@ export default function AddressSearch({
 
   type Item =
     | { kind: "suburb"; key: string; main: string; secondary: string; suburb: Suburb; street: string }
-    | { kind: "site"; key: string; main: string; secondary: string; suburb: Suburb; street: string };
+    | { kind: "site"; key: string; main: string; secondary: string; suburb: Suburb; street: string }
+    | { kind: "place"; key: string; main: string; secondary: string; place: PlaceSuggestion };
+
+  /* Google's suggestions, fetched a beat after typing stops. */
+  const [places, setPlaces] = useState<PlaceSuggestion[]>([]);
+  const [resolving, setResolving] = useState(false);
+  useEffect(() => {
+    if (!hasPlacesKey() || !focus) return;
+    const text = street.trim();
+    if (text.length < 3) {
+      setPlaces([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      fetchSuggestions(text, ctrl.signal)
+        .then((xs) => setPlaces(xs.slice(0, 5)))
+        .catch(() => setPlaces([]));
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [street, focus]);
 
   const items = useMemo<Item[]>(() => {
     const text = street.trim().replace(/\s+/g, " ");
@@ -93,14 +123,56 @@ export default function AddressSearch({
       }
       if (seen.size >= 5) break;
     }
+
+    for (const pl of places) {
+      /* An address the yard already has on file is listed above, by its own
+         street; Google saying the same thing again is noise. */
+      if (out.some((i) => i.kind !== "place" && i.main.toLowerCase() === pl.main.toLowerCase())) continue;
+      out.push({ kind: "place", key: "g:" + pl.placeId, main: pl.main, secondary: pl.secondary, place: pl });
+    }
     return out;
-  }, [street, pickable, customers]);
+  }, [street, pickable, customers, places]);
 
   const choose = (it: Item) => {
     setOpen(false);
     setActive(-1);
+    if (it.kind === "place") return void choosePlace(it.place);
     onResolved({ street: it.street, suburb: it.suburb, suburbName: it.suburb.name });
     setNote(`${it.suburb.name} set — delivery priced from its rate.`);
+  };
+
+  /* A Google pick is two steps: the suggestion carries no parts, so the place
+     is looked up for its street and locality, and the locality is matched to
+     one of our suburbs by name and postcode. A locality we do not deliver to
+     fills the street and says so, rather than inventing a rate. */
+  const choosePlace = async (pl: PlaceSuggestion) => {
+    setResolving(true);
+    try {
+      const r = await fetchPlace(pl.placeId);
+      if (!r) {
+        onStreet(pl.main);
+        setNote("Could not read that address — type the suburb to finish.");
+        return;
+      }
+      const name = r.suburbName.toLowerCase();
+      const hit =
+        pickable.find((s) => s.name.toLowerCase() === name && (!r.postcode || s.postcode === r.postcode)) ||
+        pickable.find((s) => s.name.toLowerCase() === name) ||
+        (r.postcode ? pickable.find((s) => s.postcode === r.postcode) : undefined);
+      if (hit) {
+        onResolved({ street: r.street || pl.main, suburb: hit, suburbName: hit.name });
+        setNote(`${hit.name} set — delivery priced from its rate.`);
+      } else {
+        onStreet(r.street || pl.main);
+        onResolved({ street: r.street || pl.main, suburb: null, suburbName: r.suburbName });
+        setNote(`${r.suburbName || "That suburb"} is not on the delivery list — add it under Suburbs or pick another.`);
+      }
+    } catch {
+      onStreet(pl.main);
+      setNote("Could not read that address — type the suburb to finish.");
+    } finally {
+      setResolving(false);
+    }
   };
 
   /* Moving on with "…, Box Hill" at the end of the line is as good as a click. */
@@ -199,7 +271,7 @@ export default function AddressSearch({
               onMouseEnter={() => setActive(i)}
               style={{ padding: "8px 12px", cursor: "pointer", display: "flex", alignItems: "center", gap: 8, background: i === active ? "var(--surface-active)" : "transparent" }}
             >
-              <Icon name={it.kind === "suburb" ? "map" : "map-pin"} size={12} color="var(--text-faint)" />
+              <Icon name={it.kind === "suburb" ? "map" : it.kind === "place" ? "search" : "map-pin"} size={12} color="var(--text-faint)" />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13, color: "var(--text-primary)" }}>{it.main}</div>
                 <div style={{ fontSize: 11, color: "var(--text-faint)" }}>{it.secondary}</div>
@@ -210,7 +282,9 @@ export default function AddressSearch({
       </AnchoredPopover>
 
       <div style={{ fontSize: 11, color: note ? "var(--feedback-success)" : "var(--text-faint)", textWrap: "pretty" as any }}>
-        {note || "Type the street, then the suburb — pick it from the list, or just finish the line with the suburb name. Victoria only."}
+        {resolving
+          ? "Reading that address…"
+          : note || (hasPlacesKey() ? "Type the street — matching streets and suburbs are offered as you go. Victoria only." : "Type the street, then the suburb — pick it from the list, or just finish the line with the suburb name. Victoria only.")}
       </div>
     </div>
   );

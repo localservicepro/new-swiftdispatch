@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
-import { qtyText, shortDate, STATUS_ACCENT, localIso, todayIso, BUSINESS_TZ } from "../lib/domain";
+import { qtyText, shortDate, STATUS_ACCENT, localIso, todayIso, BUSINESS_TZ, lineName } from "../lib/domain";
 import { mapsDirectionsUrl, mapsSearchUrl } from "../lib/googleMaps";
 import type { Order, OrderItem, Product, Suburb } from "../lib/types";
 import { Button, Icon, StatusBadge } from "../design-system/components.js";
@@ -301,7 +301,7 @@ function DriverApp({ driver, onSignOut }: { driver: DriverUser; onSignOut: () =>
                   const p = products.find((x) => x.id === it.product_id);
                   return (
                     <div key={it.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, color: "var(--text-muted)" }}>
-                      <span>{p?.name || it.description}</span>
+                      <span>{lineName(p, it.variant_id, it.description)}</span>
                       <span className="tabular">{qtyText(Number(it.qty), p?.unit || "each")}</span>
                     </div>
                   );

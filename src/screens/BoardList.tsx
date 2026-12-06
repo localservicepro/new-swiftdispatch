@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Badge, Select } from "../design-system/components.js";
-import { CLASS_STYLE, LANES, qtyText, shortDate, type CustomerClass } from "../lib/domain";
+import { CLASS_STYLE, LANES, qtyText, shortDate, type CustomerClass, lineName } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL, type Customer, type Order, type OrderItem, type OrderStatus, type Product } from "../lib/types";
 import { NotesCell } from "./OrderLines";
 
@@ -227,7 +227,7 @@ export default function BoardList({
                   const p = i.product_id ? productById.get(i.product_id) : undefined;
                   return (
                     <div key={i.id} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: tight ? 190 : 260 }}>
-                      {qtyText(Number(i.qty), p?.unit || "each")} {p?.name || i.description || "Item"}
+                      {qtyText(Number(i.qty), p?.unit || "each")} {lineName(p, i.variant_id, i.description)}
                       {i.backordered ? " (backorder)" : ""}
                     </div>
                   );

@@ -88,6 +88,17 @@ export interface ProductCategory {
   id: string;
   name: string;
   sort_order: number;
+  /* Hides the category and everything in it from the portal (row 240). */
+  portal_hidden: boolean;
+}
+
+/* An agreed rate: what this customer pays for a product, in place of the list
+   price and any special (row 229). */
+export interface CustomerPrice {
+  id: string;
+  customer_id: string;
+  product_id: string;
+  price: number;
 }
 
 export interface ProductVariant {
@@ -115,6 +126,8 @@ export interface Product {
   track_stock: boolean;
   image_url: string | null;
   active: boolean;
+  /* Kept off the customer portal while still sold at the counter (row 240). */
+  portal_hidden: boolean;
   variants?: ProductVariant[];
 }
 
@@ -228,6 +241,12 @@ export interface Customer {
   /* They refuse invoices with no purchase order on them, so Create order asks
      for a PO before it goes through (row 237). */
   po_required: boolean;
+  /* A flat delivery fee agreed with this customer, charged in place of the
+     suburb rate on every delivery. Null means the suburb rate (row 229). */
+  delivery_fee_override: number | null;
+  /* The invoice is emailed to the accounts contact when the order is finished
+     (row 238). */
+  email_invoices: boolean;
   customer_since: string;
   billing_street: string | null;
   billing_suburb_id: string | null;
@@ -297,6 +316,8 @@ export interface Order {
   adjustment_type: "percent" | "amount" | null;
   adjustment_value: number | null;
   processed_at: string | null;
+  /* When the invoice was last emailed to the customer, if ever. */
+  invoice_emailed_at?: string | null;
   overrides: Record<string, boolean>;
   fuel_surcharge: number;
   pod_photo_url: string | null;
@@ -443,6 +464,6 @@ export interface IntegrationSettings {
 }
 
 export interface EmailSetting {
-  key: "confirm" | "status" | "receipt" | "pin" | "statement";
+  key: "confirm" | "status" | "receipt" | "pin" | "statement" | "invoice";
   enabled: boolean;
 }

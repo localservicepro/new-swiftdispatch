@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { useApp } from "../store/store";
-import { AUD, canOpenAccounts, dmy, isCompany, pickableSuburbs, suburbRate } from "../lib/domain";
+import { AUD, canOpenAccounts, dmy, invoiceEmailOf, isCompany, pickableSuburbs, suburbRate, unitPrice } from "../lib/domain";
 import type { Customer, CustomerContact } from "../lib/types";
-import { addContact, patchContact, patchCustomer, removeContact } from "../data/api";
+import { addContact, patchContact, patchCustomer, removeContact, removeCustomerPrice, setCustomerPrice } from "../data/api";
 import { Badge, Button, Card, Icon, Input, Select, Switch } from "../design-system/components.js";
 import DraftInput from "./DraftInput";
+import MoneyField from "./MoneyField";
+import ProductSearchAdd from "./ProductSearchAdd";
 
 /* The customer record, editable, wherever it is shown.
 
@@ -54,6 +56,7 @@ export function CustomerDetails({ cust }: { cust: Customer }) {
      nothing on file becomes unreadable. */
   const mayOpen = canOpenAccounts(app.user, app.team);
   const accountsOffered = onAccount || (!isPerson && mayOpen);
+  const invoiceEmail = invoiceEmailOf(cust);
 
   return (
     <>
@@ -110,8 +113,21 @@ export function CustomerDetails({ cust }: { cust: Customer }) {
             </div>
             <Switch checked={cust.po_required} onChange={(v: boolean) => patchCustomer(cust.id, { po_required: v })} />
           </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>Email the invoice when the order is finished</div>
+              <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+                {invoiceEmail
+                  ? `Goes to ${invoiceEmail} as soon as the order is delivered or collected.`
+                  : "Needs a contact with an email address — the accounts contact if there is one."}
+              </div>
+            </div>
+            <Switch checked={cust.email_invoices} disabled={!invoiceEmail && !cust.email_invoices} onChange={(v: boolean) => patchCustomer(cust.id, { email_invoices: v })} />
+          </div>
         </div>
       </Card>
+
+      <AgreedRates cust={cust} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 12, alignItems: "start" }}>
         <Card
@@ -322,5 +338,74 @@ function ContactRow({ cust, ct }: { cust: Customer; ct: CustomerContact }) {
         </div>
       )}
     </div>
+  );
+}
+
+/* Agreed rates (row 229): what this customer pays for particular products, and
+   a flat delivery fee if one was agreed, in place of the list price, any
+   special and the suburb rate. New order and the portal both read these; an
+   order already raised keeps the price it was written at. */
+export function AgreedRates({ cust }: { cust: Customer }) {
+  const { products, specials, customerPrices } = useApp();
+  const mine = customerPrices.filter((x) => x.customer_id === cust.id);
+  const listOf = (pid: string) => unitPrice(products.find((p) => p.id === pid), specials, () => null);
+  return (
+    <Card
+      title="Agreed rates"
+      subtitle={mine.length ? `${mine.length} ${mine.length === 1 ? "product" : "products"} at this customer's own price` : "List prices and specials, like everyone else"}
+      padding="default"
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {mine.map((x) => {
+          const p = products.find((q) => q.id === x.product_id);
+          const list = listOf(x.product_id);
+          return (
+            <div key={x.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", borderRadius: 8, background: "var(--surface-raised)" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p?.name || "Product no longer on file"}</div>
+                <div className="tabular" style={{ fontSize: 11, color: "var(--text-faint)" }}>
+                  List {AUD(list)} / {p?.unit || "each"}
+                  {Math.abs(list - Number(x.price)) >= 0.005 && (
+                    <span style={{ color: Number(x.price) < list ? "var(--feedback-success)" : "var(--attention)" }}>
+                      {" "}· {Number(x.price) < list ? "−" : "+"}
+                      {AUD(Math.abs(list - Number(x.price)))}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <MoneyField value={Number(x.price)} onCommit={(n) => void setCustomerPrice(cust.id, x.product_id, n)} style={{ width: 120 }} />
+              <div
+                onClick={() => removeCustomerPrice(x.id)}
+                title="Back to the list price"
+                style={{ cursor: "pointer", width: 26, height: 26, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, border: "1px solid var(--border-default)", color: "var(--text-muted)" }}
+              >
+                <Icon name="x" size={12} />
+              </div>
+            </div>
+          );
+        })}
+        <ProductSearchAdd
+          label={mine.length ? "Add another product" : "Add a product at an agreed price"}
+          placeholder="Type a product name or SKU, then set the price"
+          onAdd={(pid) => void setCustomerPrice(cust.id, pid, listOf(pid))}
+        />
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 10, paddingTop: 8, borderTop: "1px solid var(--border-subtle)" }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>Delivery fee</div>
+            <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+              {cust.delivery_fee_override != null
+                ? `${AUD(Number(cust.delivery_fee_override))} on every delivery, whatever the suburb. Fuel surcharge still applies.`
+                : "Charged at the suburb rate. Set a figure to charge the same on every delivery."}
+            </div>
+          </div>
+          <MoneyField value={Number(cust.delivery_fee_override ?? 0)} onCommit={(n) => patchCustomer(cust.id, { delivery_fee_override: n })} style={{ width: 120 }} />
+          {cust.delivery_fee_override != null && (
+            <Button variant="ghost" size="sm" onClick={() => patchCustomer(cust.id, { delivery_fee_override: null })}>
+              Suburb rate
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }

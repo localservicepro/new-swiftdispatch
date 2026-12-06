@@ -12,7 +12,7 @@
    append-to-an-open-order mechanics live in supabase/functions/myob-push,
    because they need the service role and a client secret. */
 
-import { adjustmentOf, feeOf, goodsOf, orderTotal, type DeliveryPricing, localIso } from "./domain";
+import { adjustmentOf, feeOf, goodsOf, orderTotal, type DeliveryPricing, localIso, lineName } from "./domain";
 import type { Customer, Order, OrderItem, Product, Suburb } from "./types";
 
 export interface MyobSettings {
@@ -190,7 +190,7 @@ export function descriptionContext(c: BuildContext): DescriptionContext {
   const itemText = items
     .map((it) => {
       const p = products.find((x) => x.id === it.product_id);
-      return myobItemText(Number(it.qty), p?.unit || "each", p?.name || it.description || "ITEM");
+      return myobItemText(Number(it.qty), p?.unit || "each", lineName(p, it.variant_id, it.description));
     })
     .join(", ");
   const method = order.method === "delivery" ? settings.delivery_word : settings.pickup_word;

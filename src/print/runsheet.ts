@@ -20,7 +20,7 @@
    One sheet per delivery. A split order prints one per drop, because each drop
    is a separate run with its own address and its own signature. */
 
-import { AUD, dmy, qtyText } from "../lib/domain";
+import { AUD, dmy, qtyText, lineName } from "../lib/domain";
 import type { BusinessSettings, Customer, Order, OrderItem, Product, Suburb, TeamMember, Truck } from "../lib/types";
 import { PALM_LOGO_PNG } from "./logo";
 
@@ -103,7 +103,7 @@ function sheet(
           return `<tr${bo ? ' class="bo"' : ""}>
             <td class="tick">${bo ? "B/O" : ""}</td>
             <td class="qty">${esc(qtyText(Number(i.qty), p?.unit || "each"))}</td>
-            <td class="prod">${esc(p?.name || i.description || "Item")}${bo ? ' <span class="bo-tag">Backorder — do not load</span>' : ""}</td>
+            <td class="prod">${esc(lineName(p, i.variant_id, i.description))}${bo ? ' <span class="bo-tag">Backorder — do not load</span>' : ""}</td>
             <td class="price">${esc(AUD(Number(i.unit_price)))} <span class="per">/ ${esc(p?.unit || "each")}</span></td>
           </tr>`;
         })

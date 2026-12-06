@@ -259,6 +259,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
           orderStep: 2,
           cart: items.map((i) => ({
             productId: i.product_id || "",
+            variantId: i.variant_id || null,
             qty: Number(i.qty),
             to: i.delivery_letter || "A",
             typed: null,

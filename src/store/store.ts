@@ -8,6 +8,7 @@ import type {
   CustomerContact,
   CustomerSite,
   EmailSetting,
+  CustomerPrice,
   IntegrationSettings,
   Order,
   OrderItem,
@@ -33,6 +34,8 @@ export interface SessionUser {
 
 export interface CartLine {
   productId: string;
+  /* Which variant of a variable product, when it has them (row 184). */
+  variantId?: string | null;
   qty: number;
   to: string; // draft letter
   typed?: string | null;
@@ -81,6 +84,8 @@ interface AppState {
   team: TeamMember[];
   trucks: Truck[];
   customers: Customer[];
+  /* Agreed rates, all customers. Few rows; read in one go. */
+  customerPrices: CustomerPrice[];
   orders: Order[];
   orderItems: Record<string, OrderItem[]>;
   /* Quotes are few and live under the customer, so the lot is loaded. */
@@ -159,6 +164,7 @@ export const useApp = create<AppState>((set, get) => ({
   team: [],
   trucks: [],
   customers: [],
+  customerPrices: [],
   orders: [],
   orderItems: {},
   quotes: [],
@@ -226,6 +232,7 @@ export const useApp = create<AppState>((set, get) => ({
         customers,
         contacts,
         sites,
+        customerPrices,
         orders,
         payments,
         quotes,
@@ -249,6 +256,7 @@ export const useApp = create<AppState>((set, get) => ({
         pageAll(() => supabase.from("customers").select("*", { count: "exact" }).order("account_number")),
         pageAll(() => supabase.from("customer_contacts").select("*", { count: "exact" }).order("created_at").order("id")),
         pageAll(() => supabase.from("customer_sites").select("*", { count: "exact" }).order("id")),
+        pageAll(() => supabase.from("customer_prices").select("*", { count: "exact" }).order("id")),
         /* Only the working window on the first pass — see WORKING_WINDOW. */
         pageAll(() =>
           supabase
@@ -325,6 +333,7 @@ export const useApp = create<AppState>((set, get) => ({
           contacts: contactsByCustomer[c.id] || [],
           sites: sitesByCustomer[c.id] || [],
         })),
+        customerPrices: (customerPrices.data || []) as CustomerPrice[],
         orders: dedupeById((orders.data || []) as Order[], "loadAll"),
         orderItems: itemsByOrder,
         quotes: quoteRows,

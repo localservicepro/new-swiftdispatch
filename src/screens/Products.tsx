@@ -16,7 +16,7 @@ import { useUi } from "../store/ui";
 import { PickerField } from "./DateWindowPicker";
 import { AUD, qtyText, soldIn, unitFor, unitOf, unitPrice, UNITS, dmy, productMatches, todayIso } from "../lib/domain";
 import type { Product, ProductUnit } from "../lib/types";
-import { addCategory, createSpecial, deleteProduct, removeCategory, removeSpecial, renameCategory, toggleSpecial, upsertProduct } from "../data/api";
+import { addCategory, createSpecial, deleteProduct, removeCategory, removeSpecial, renameCategory, toggleSpecial, upsertProduct, patchCategory } from "../data/api";
 import { Alert, Badge, Button, Card, Checkbox, DataTable, EmptyState, Icon, Input, Select, Switch, Tabs, Textarea } from "../design-system/components.js";
 
 /* Cards drawn before "Show more". */
@@ -36,6 +36,7 @@ const BLANK_FORM = {
   kind: "single" as "single" | "variable",
   imageUrl: "",
   trackStock: false,
+  portalHidden: false,
   /* What the form has done to the photograph, settled only on Save or Cancel:
      the picture this edit displaced, and the one it uploaded. Whichever the
      product does not end up wearing gets deleted, so an abandoned edit leaves
@@ -50,6 +51,7 @@ export default function Products() {
   const { products, categories, specials } = app;
   const ui = useUi();
   const [tab, setTab] = useState<"catalogue" | "categories" | "specials">("catalogue");
+  const [openCats, setOpenCats] = useState<string[]>([]);
   const [view, setView] = useState<"cards" | "table">("cards");
   const [query, setQuery] = useState("");
   const [catFilter, setCatFilter] = useState("All categories");
@@ -101,6 +103,7 @@ export default function Products() {
       kind: p.kind,
       imageUrl: p.image_url || "",
       trackStock: p.track_stock,
+      portalHidden: !!p.portal_hidden,
       imageRemoved: "",
       imageAdded: "",
       variants: (p.variants || []).map((v) => ({ name: v.name, sku: v.sku, price: String(v.price), stock: String(v.stock) })),
@@ -372,9 +375,22 @@ export default function Products() {
               </div>
               <Input size="sm" value={catQuery} onChange={(e: any) => setCatQuery(e.target.value)} placeholder={`Search ${categories.length} categories`} />
               {categories.filter((c) => !catQuery.trim() || c.name.toLowerCase().includes(catQuery.trim().toLowerCase())).map((c) => {
-                const count = products.filter((p) => p.category_id === c.id).length;
+                const inCat = products.filter((p) => p.category_id === c.id);
+                const count = inCat.length;
+                const open = openCats.includes(c.id);
                 return (
-                  <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, background: "var(--surface-raised)" }}>
+                  <div key={c.id} style={{ display: "flex", flexDirection: "column", borderRadius: 8, background: "var(--surface-raised)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px" }}>
+                    {/* Expands to the products in it (row 240): the question
+                        "what is in Pavers" used to mean going back to the
+                        catalogue and filtering. */}
+                    <div
+                      onClick={() => count && setOpenCats((xs) => (open ? xs.filter((x) => x !== c.id) : [...xs, c.id]))}
+                      title={count ? (open ? "Hide its products" : "Show its products") : "Nothing in it yet"}
+                      style={{ cursor: count ? "pointer" : "default", width: 22, height: 22, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, color: count ? "var(--text-muted)" : "var(--text-faint)" }}
+                    >
+                      <Icon name={open ? "chevron-down" : "chevron-right"} size={13} />
+                    </div>
                     <input
                       defaultValue={c.name}
                       onBlur={(e) => e.target.value.trim() && e.target.value !== c.name && renameCategory(c.id, e.target.value.trim())}
@@ -382,6 +398,10 @@ export default function Products() {
                     />
                     <span className="tabular" style={{ fontSize: 11, color: "var(--text-faint)", whiteSpace: "nowrap" }}>
                       {count === 1 ? "1 product" : `${count} products`}
+                    </span>
+                    <span title={c.portal_hidden ? "Hidden from the customer portal, with everything in it" : "Shown in the customer portal"} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--text-faint)" }}>
+                      <Icon name={c.portal_hidden ? "eye-off" : "eye"} size={12} />
+                      <Switch checked={!c.portal_hidden} onChange={(v: boolean) => patchCategory(c.id, { portal_hidden: !v })} />
                     </span>
                     <div
                       onClick={() => !count && removeCategory(c.id)}
@@ -391,11 +411,34 @@ export default function Products() {
                       <Icon name="trash-2" size={12} />
                     </div>
                   </div>
+                  {open && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2, padding: "0 10px 8px 40px" }}>
+                      {inCat.map((p) => (
+                        <div
+                          key={p.id}
+                          onClick={() => edit(p)}
+                          title="Open this product"
+                          style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 6, fontSize: 12 }}
+                        >
+                          <span style={{ flex: 1, minWidth: 0, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {p.name}
+                            {!p.active && <span style={{ color: "var(--text-faint)" }}> · inactive</span>}
+                            {p.portal_hidden && <span style={{ color: "var(--text-faint)" }}> · off the portal</span>}
+                          </span>
+                          <span className="tabular" style={{ color: "var(--text-faint)", fontSize: 11 }}>{p.sku}</span>
+                          <span className="tabular" style={{ color: "var(--text-muted)", width: 90, textAlign: "right" }}>
+                            {AUD(Number(p.price))} / {p.unit}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  </div>
                 );
               })}
               <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
                 Renaming a category moves every product in it. A category holding products cannot be deleted — move them
-                first.
+                first. The eye switch keeps a category off the customer portal; each product has one of its own.
               </div>
             </div>
           </Card>
@@ -752,6 +795,21 @@ export default function Products() {
                 </div>
               </div>
 
+              {/* Some things are sold at the counter but not offered online —
+                  bulk lines that need a conversation first, or a product the
+                  portal customers keep ordering wrong (row 240). */}
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "9px 11px", borderRadius: 8, background: "var(--surface-raised)", border: "1px solid var(--border-subtle)" }}>
+                <Switch checked={!form.portalHidden} onChange={(v: boolean) => setPf({ portalHidden: !v })} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12, color: "var(--text-primary)" }}>Show in the customer portal</div>
+                  <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+                    {form.portalHidden
+                      ? "Sold at the counter and over the phone only. Portal customers will not see it."
+                      : "Portal customers can order it themselves. Its category has its own switch too."}
+                  </div>
+                </div>
+              </div>
+
               {form.kind === "variable" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: ".09em", color: "var(--text-faint)" }}>Variants</div>
@@ -831,6 +889,7 @@ export default function Products() {
                       fractional: form.fractional,
                       kind: form.kind,
                       track_stock: form.trackStock,
+                      portal_hidden: form.portalHidden,
                       image_url: form.imageUrl.trim() || null,
                     },
                     variants

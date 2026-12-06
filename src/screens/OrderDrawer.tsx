@@ -19,8 +19,7 @@ import {
   isoFromDmy,
   customerBadgeType,
   settleLabelOf,
-  pickableSuburbs,
-} from "../lib/domain";
+  pickableSuburbs, lineName } from "../lib/domain";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, PAYMENT_TYPE_LABEL, type Order } from "../lib/types";
 import {
   addOrderItem,
@@ -30,6 +29,7 @@ import {
   patchOrder,
   patchSplit,
   printReceipt,
+  emailInvoice,
   removeOrderItem,
   resetSplitToMaster,
   setOrderItemQty,
@@ -65,6 +65,7 @@ import { ContactsEditor, CustomerDetails } from "./CustomerDetails";
 export default function OrderDrawer() {
   const ui = useUi();
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [emailing, setEmailing] = React.useState(false);
 
   /* Escape closes it. In a split-screen window the drawer covers the whole
      pane, so without this the only way out is to find the x or to click a strip
@@ -287,6 +288,20 @@ export default function OrderDrawer() {
                 <Button variant="outline" size="sm" iconLeft="file-text" onClick={() => markProcessed(focus.id)}>
                   {isMaster && splits.length > 1 ? `Run sheets — ${splits.length}` : "Run sheet"}
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconLeft="mail"
+                  disabled={emailing}
+                  title={focus.invoice_emailed_at ? `Last emailed ${dmy(focus.invoice_emailed_at.slice(0, 10))}` : "Email the invoice to the customer's accounts contact"}
+                  onClick={async () => {
+                    setEmailing(true);
+                    await emailInvoice(focus.id);
+                    setEmailing(false);
+                  }}
+                >
+                  {emailing ? "Sending…" : focus.invoice_emailed_at ? "Email invoice again" : "Email invoice"}
+                </Button>
                 <div style={{ flex: 1 }} />
                 <Button variant="ghost" size="sm" iconLeft="trash-2" onClick={() => setConfirmDelete(true)}>
                   Delete
@@ -456,7 +471,7 @@ export default function OrderDrawer() {
                               return (
                                 <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", borderRadius: 6, background: "var(--surface-raised)" }}>
                                   <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: "var(--text-body)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                    {p?.name || it.description}
+                                    {lineName(p, it.variant_id, it.description)}
                                   </span>
                                   <QtyBtn label="−" onClick={() => setOrderItemQty(s.id, it.id, -1)} />
                                   <QtyField
@@ -520,7 +535,7 @@ export default function OrderDrawer() {
                           <div key={it.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, background: "var(--surface-raised)" }}>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: 13, color: it.backordered ? "var(--text-muted)" : "var(--text-primary)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: 6 }}>
-                                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{p?.name || it.description}</span>
+                                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{lineName(p, it.variant_id, it.description)}</span>
                                 {it.backordered && (
                                   <Badge tone="warning" icon="hourglass">
                                     Backorder

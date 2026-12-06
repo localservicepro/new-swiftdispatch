@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { blankDraft, useApp, type CartLine, type DeliveryDraft } from "../store/store";
 import { useUi } from "../store/ui";
-import { AUD, AUD0, blockedState, fuelOf, resolvedSuburbFee, customerBadgeType, defaultSettleMethod, productPopularity, rankProducts, pickableSuburbs, settleLabelOf, dmy, isoFromDmy, qtyText, suburbRate, unitFor, unitOf, unitPrice, WINDOWS_30, WINDOWS_60, productMatches, todayIso } from "../lib/domain";
+import { agreedPrice, lineName, itemsText, orderTotal, AUD, AUD0, blockedState, fuelOf, resolvedSuburbFee, customerBadgeType, defaultSettleMethod, productPopularity, rankProducts, pickableSuburbs, settleLabelOf, dmy, isoFromDmy, qtyText, suburbRate, unitFor, unitOf, unitPrice, WINDOWS_30, WINDOWS_60, productMatches, todayIso } from "../lib/domain";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from "../lib/types";
 
 /* Settlement methods that follow from who the customer is, never from a
    choice made while taking an order. */
 const CUSTOMER_ONLY_METHODS = new Set<string>(["on_account", "account_7", "card_on_file"]);
-import type { OrderItem } from "../lib/types";
+import type { OrderItem, Product } from "../lib/types";
 import { addContact, createOrder, createQuote, recentSites } from "../data/api";
 import {
   Alert,
@@ -73,18 +73,28 @@ export default function NewOrder() {
      through either: somebody has to say, on this order, that they know. */
   const [creditOverride, setCreditOverride] = useState(false);
 
-  const listPriceOf = (pid: string) => unitPrice(products.find((p) => p.id === pid), specials, () => null);
+  let effectiveCustomerId: string | null = null;
+  /* List price with any special, for the variant chosen (row 184). */
+  const listPriceOf = (pid: string, variantId?: string | null) => unitPrice(products.find((p) => p.id === pid), specials, () => null, variantId);
   /* A line off a quote keeps the price the customer was given. */
-  const priceOf = (pid: string) => {
-    const l = cart.find((x) => x.productId === pid && x.quotedPrice != null);
-    return l ? Number(l.quotedPrice) : listPriceOf(pid);
-  };
+  /* The customer's agreed rate stands in for the list price and any special
+     (row 229); a price off a quote stands in for both. */
+  const agreedOf = (pid: string) => agreedPrice(app.customerPrices, effectiveCustomerId, pid);
+  const priceOf = (l: Pick<CartLine, "productId" | "variantId" | "quotedPrice">) =>
+    l.quotedPrice != null ? Number(l.quotedPrice) : (agreedOf(l.productId) ?? listPriceOf(l.productId, l.variantId));
+  /* What a card shows before a variant is chosen: the product's own price. */
+  const cardPriceOf = (pid: string) => agreedOf(pid) ?? listPriceOf(pid);
   const fromQuote = ui.fromQuoteId ? app.quotes.find((q) => q.id === ui.fromQuoteId) || null : null;
   const product = (pid: string) => products.find((p) => p.id === pid);
   const catName = (id: string | null) => categories.find((c) => c.id === id)?.name || "—";
 
   const customer = ui.customerId ? customers.find((c) => c.id === ui.customerId) || null : null;
   const effectiveCustomer = yard && !ui.yardCustomer ? null : customer;
+  effectiveCustomerId = effectiveCustomer?.id || null;
+  /* A flat delivery fee agreed with the customer stands in for the suburb rate
+     (row 229). It is written onto the order as a hand-set fee, so the order
+     keeps it even if the agreement changes later. */
+  const feeOverride = effectiveCustomer?.delivery_fee_override != null ? Number(effectiveCustomer.delivery_fee_override) : null;
   const quickBlock = yard && !ui.yardCustomer ? { blocked: false, reason: "" } : blockedState(effectiveCustomer);
 
   const chipFor = (letter: string) => {
@@ -97,12 +107,16 @@ export default function NewOrder() {
   /* Fee charged = suburb rate + markup (Payments › Settings). A hand-typed fee
      is taken as-is. Fuel surcharge is its own line, never folded into the fee. */
   const draftFeeOf = (d: DeliveryDraft) =>
-    d.feeSource === "manual" ? Number(d.fee) || 0 : resolvedSuburbFee(d.suburbId, suburbs, paySettings).total;
+    d.feeSource === "manual"
+      ? Number(d.fee) || 0
+      : feeOverride != null && d.suburbId
+        ? feeOverride
+        : resolvedSuburbFee(d.suburbId, suburbs, paySettings).total;
 
   const lines = cart.map((l, index) => {
     const p = product(l.productId)!;
-    const price = priceOf(l.productId);
-    return { ...p, index, to: l.to, qty: l.qty, typed: l.typed, price, lineTotal: price * l.qty };
+    const price = priceOf(l);
+    return { ...p, index, to: l.to, variantId: l.variantId || null, qty: l.qty, typed: l.typed, price, lineTotal: price * l.qty, lineName: lineName(p, l.variantId) };
   });
   const goods = lines.reduce((s, l) => s + l.lineTotal, 0);
   const feeTotal = yard || !isDelivery ? 0 : drafts.reduce((s, d) => s + draftFeeOf(d), 0);
@@ -139,22 +153,31 @@ export default function NewOrder() {
      anything bagged. The old fixed "step" setting is gone: it was a mode you
      had to remember to change and then remember to change back, and forgetting
      put a tonne of sand on an order meant for a quarter of one. */
-  const addProduct = (pid: string, amount?: number) => {
+  /* A line is one product, one variant, one delivery. */
+  const sameLine = (l: CartLine, pid: string, variantId: string | null | undefined, to: string) =>
+    l.productId === pid && (l.variantId || null) === (variantId || null) && l.to === to;
+
+  /* A variable product has to be told which variant before it can go in: the
+     card opens the picker, the picker calls back here with the choice. */
+  const [variantPick, setVariantPick] = useState<{ pid: string; amount?: number } | null>(null);
+
+  const addProduct = (pid: string, amount?: number, variantId?: string | null) => {
     const p = product(pid);
     if (!p) return;
+    if (p.kind === "variable" && (p.variants || []).length && !variantId) return setVariantPick({ pid, amount });
     const u = unitFor(p);
     const nominal = amount ?? parsed.qty ?? u.min;
     const n = u.divisible ? Math.max(u.min, Math.round(nominal * 1000) / 1000) : Math.max(1, Math.round(nominal));
     const to = activeDraft;
-    const found = cart.find((l) => l.productId === pid && l.to === to);
+    const found = cart.find((l) => sameLine(l, pid, variantId, to));
     setCart(
       found
         ? cart.map((l) =>
-            l.productId === pid && l.to === to
+            sameLine(l, pid, variantId, to)
               ? { ...l, qty: Math.round((l.qty + n) * 1000) / 1000, typed: null }
               : l
           )
-        : [...cart, { productId: pid, qty: n, to, typed: null }]
+        : [...cart, { productId: pid, variantId: variantId || null, qty: n, to, typed: null }]
     );
   };
 
@@ -166,12 +189,12 @@ export default function NewOrder() {
     const u = unitFor(p);
     const n = u.divisible ? Math.round(qty * 1000) / 1000 : Math.round(qty);
     const to = activeDraft;
-    if (!(n > 0)) return setCart(cart.filter((l) => !(l.productId === pid && l.to === to)));
-    const found = cart.find((l) => l.productId === pid && l.to === to);
+    if (!(n > 0)) return setCart(cart.filter((l) => !sameLine(l, pid, null, to)));
+    const found = cart.find((l) => sameLine(l, pid, null, to));
     setCart(
       found
-        ? cart.map((l) => (l.productId === pid && l.to === to ? { ...l, qty: n, typed: null } : l))
-        : [...cart, { productId: pid, qty: n, to, typed: null }]
+        ? cart.map((l) => (sameLine(l, pid, null, to) ? { ...l, qty: n, typed: null } : l))
+        : [...cart, { productId: pid, variantId: null, qty: n, to, typed: null }]
     );
   };
 
@@ -322,7 +345,7 @@ export default function NewOrder() {
 
   const perDraft = drafts.map((d) => ({
     letter: d.letter,
-    lineTotal: cart.filter((l) => l.to === d.letter).reduce((s, l) => s + priceOf(l.productId) * l.qty, 0),
+    lineTotal: cart.filter((l) => l.to === d.letter).reduce((s, l) => s + priceOf(l) * l.qty, 0),
     count: cart.filter((l) => l.to === d.letter).length,
   }));
   const emptyDrafts = isSplitDraft ? perDraft.filter((p) => p.count === 0) : [];
@@ -373,7 +396,7 @@ export default function NewOrder() {
     contactId: ui.orderContact,
     walkInName: ui.yardWalkInName,
     method: (yard ? "pickup" : ui.fulfilMethod) as "delivery" | "pickup",
-    drafts,
+    drafts: drafts.map((d) => (d.feeSource === "suburb" && feeOverride != null && d.suburbId ? { ...d, fee: feeOverride, feeSource: "manual" as const } : d)),
     cart,
     settleMethod: ui.settleMethod,
     poNumber: ui.poNumber,
@@ -536,6 +559,79 @@ export default function NewOrder() {
       </div>
     </div>
   );
+
+  /* What this customer had last time, under the cart (row 225): the three
+     most recent orders, each one openable, with their lines a click from the
+     cart because "the same as last time" is how most repeat orders are
+     phrased. Splits are read through their master so a two-truck job counts
+     once. */
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const lastOrders = useMemo(() => {
+    if (!effectiveCustomerId) return [];
+    return app.orders
+      .filter((o) => o.customer_id === effectiveCustomerId && o.kind !== "split" && !(o as any).deleted_at)
+      .sort((a, b) => (b.placed_at > a.placed_at ? 1 : b.placed_at < a.placed_at ? -1 : 0))
+      .slice(0, 3)
+      .map((o) => {
+        const own = o.kind === "master" ? app.orders.filter((x) => x.parent_order_id === o.id).flatMap((x) => app.orderItems[x.id] || []) : app.orderItems[o.id] || [];
+        const total =
+          o.kind === "master"
+            ? app.orders.filter((x) => x.parent_order_id === o.id).reduce((t, x) => t + orderTotal(x, app.orderItems[x.id] || [], suburbs, paySettings), 0)
+            : orderTotal(o, own, suburbs, paySettings);
+        return { o, items: own, total };
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectiveCustomerId, app.orders, app.orderItems]);
+
+  const repeatOrder = (items: OrderItem[]) => {
+    let next = cart;
+    for (const it of items) {
+      if (!it.product_id || !product(it.product_id)) continue;
+      const found = next.find((l) => sameLine(l, it.product_id!, it.variant_id, activeDraft));
+      next = found
+        ? next.map((l) => (sameLine(l, it.product_id!, it.variant_id, activeDraft) ? { ...l, qty: Math.round((l.qty + Number(it.qty)) * 1000) / 1000, typed: null } : l))
+        : [...next, { productId: it.product_id, variantId: it.variant_id || null, qty: Number(it.qty), to: activeDraft, typed: null }];
+    }
+    setCart(next);
+  };
+
+  const lastOrdersCard =
+    effectiveCustomer && lastOrders.length > 0 ? (
+      <Card title="Last orders" subtitle={`What ${effectiveCustomer.name} had recently`} padding="default">
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {lastOrders.map(({ o, items, total }) => (
+            <div key={o.id} style={{ display: "flex", flexDirection: "column", gap: 4, padding: "8px 10px", borderRadius: 8, background: "var(--surface-raised)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span
+                  onClick={() => ui.openOrderDrawer(o.id, o.kind === "master" ? o.id : null)}
+                  title="Open this order"
+                  style={{ cursor: "pointer", fontSize: 12, fontWeight: 600, color: "var(--brand-primary)" }}
+                >
+                  {o.order_number}
+                </span>
+                <span style={{ fontSize: 11, color: "var(--text-faint)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {dmy(o.delivery_date || o.placed_at.slice(0, 10))} · {o.status.replace(/_/g, " ")}
+                </span>
+                <span className="tabular" style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}>
+                  {AUD0(total)}
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.45, textWrap: "pretty" as any }}>
+                {items.length ? itemsText(items, productById) : "No lines"}
+              </div>
+              {items.length > 0 && (
+                <div
+                  onClick={() => repeatOrder(items)}
+                  style={{ cursor: "pointer", fontSize: 11, fontWeight: 600, color: "var(--brand-primary)", alignSelf: "flex-start" }}
+                >
+                  Add these lines to this order
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+    ) : null;
 
   const customerPickerCard = (
     <Card
@@ -938,8 +1034,11 @@ export default function NewOrder() {
                 <div className="product-grid-wrap">
                   <div className="product-grid">
                     {rankedProducts.slice(0, shownProducts).map((p) => {
-                      const inCart = cart.find((l) => l.productId === p.id && l.to === activeDraft)?.qty || 0;
-                      const eff = priceOf(p.id);
+                      /* A variable product's lines are counted together on the card;
+                         each variant is its own line in the cart. */
+                      const hasVariants = p.kind === "variable" && (p.variants || []).length > 0;
+                      const inCart = cart.filter((l) => l.productId === p.id && l.to === activeDraft).reduce((t, l) => t + l.qty, 0);
+                      const eff = cardPriceOf(p.id);
                       /* Only a counted product can be out of one. */
                       const out = p.track_stock && p.kind !== "variable" && Number(p.stock) <= 0;
                       return (
@@ -952,8 +1051,13 @@ export default function NewOrder() {
                           onClick={() => addProduct(p.id)}
                           badges={
                             <>
-                              {eff < Number(p.price) && <Badge tone="success">Special</Badge>}
+                              {agreedOf(p.id) != null ? (
+                                <Badge tone="info">Agreed rate</Badge>
+                              ) : (
+                                eff < Number(p.price) && <Badge tone="success">Special</Badge>
+                              )}
                               {out && <Badge tone="warning">None on hand</Badge>}
+                              {hasVariants && <Badge tone="neutral">{(p.variants || []).length} variants</Badge>}
                             </>
                           }
                           corner={
@@ -976,7 +1080,11 @@ export default function NewOrder() {
                             ) : null
                           }
                           footer={
-                            inCart > 0 ? (
+                            hasVariants ? (
+                              <div style={{ fontSize: 11, color: inCart > 0 ? "var(--text-muted)" : "var(--text-faint)", paddingTop: 2 }}>
+                                {inCart > 0 ? "Tap for another variant · amounts are in the cart" : "Tap to choose a variant"}
+                              </div>
+                            ) : inCart > 0 ? (
                               /* The stepper is the one place a tap must not add
                                  another unit, so it swallows the card's click. */
                               <div
@@ -988,7 +1096,7 @@ export default function NewOrder() {
                                   size="sm"
                                   iconLeft="minus"
                                   onClick={() => {
-                                    const idx = cart.findIndex((l) => l.productId === p.id && l.to === activeDraft);
+                                    const idx = cart.findIndex((l) => sameLine(l, p.id, null, activeDraft));
                                     if (idx >= 0) bumpLine(idx, -1);
                                   }}
                                 />
@@ -1010,7 +1118,7 @@ export default function NewOrder() {
                                   size="sm"
                                   iconLeft="plus"
                                   onClick={() => {
-                                    const idx = cart.findIndex((l) => l.productId === p.id && l.to === activeDraft);
+                                    const idx = cart.findIndex((l) => sameLine(l, p.id, null, activeDraft));
                                     if (idx >= 0) bumpLine(idx, 1);
                                   }}
                                 />
@@ -1085,15 +1193,19 @@ export default function NewOrder() {
                       )}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, color: "var(--text-primary)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {l.name}
+                          {l.lineName}
                         </div>
                         <div className="tabular" style={{ fontSize: 12, color: "var(--text-faint)" }}>
                           {AUD0(l.price)} per {l.unit}
-                          {cart[l.index]?.quotedPrice != null && Math.abs(listPriceOf(l.id) - l.price) >= 0.005 && (
+                          {cart[l.index]?.quotedPrice != null && Math.abs(listPriceOf(l.id, l.variantId) - l.price) >= 0.005 ? (
                             <span style={{ color: "var(--attention)" }} title="The price the customer was quoted, kept while the line is in the cart">
-                              {" "}· quoted, list {AUD0(listPriceOf(l.id))}
+                              {" "}· quoted, list {AUD0(listPriceOf(l.id, l.variantId))}
                             </span>
-                          )}
+                          ) : agreedOf(l.id) != null && Math.abs(listPriceOf(l.id, l.variantId) - l.price) >= 0.005 ? (
+                            <span style={{ color: "var(--feedback-info)" }} title="This customer's agreed rate, from their record">
+                              {" "}· agreed, list {AUD0(listPriceOf(l.id, l.variantId))}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
@@ -1192,6 +1304,7 @@ export default function NewOrder() {
                 </div>
               </div>
             </Card>
+            {lastOrdersCard}
           </div>
         </div>
       )}
@@ -1649,6 +1762,17 @@ export default function NewOrder() {
       )}
 
 
+      {variantPick && product(variantPick.pid) && (
+        <VariantPicker
+          p={product(variantPick.pid)!}
+          priceFor={(vid) => agreedOf(variantPick.pid) ?? listPriceOf(variantPick.pid, vid)}
+          onPick={(vid) => {
+            addProduct(variantPick.pid, variantPick.amount, vid);
+            setVariantPick(null);
+          }}
+          onClose={() => setVariantPick(null)}
+        />
+      )}
       {poPrompt !== null && (
           <Confirm
             title={`${effectiveCustomer?.name || "This customer"} requires a purchase order`}
@@ -1792,3 +1916,72 @@ function SmallBtn({ children, onClick, title, size = 22 }: { children: React.Rea
   );
 }
 
+
+/* Which one? A variable product is one card with several things behind it —
+   colours of paver, sizes of pot — and the one chosen is what goes on the
+   docket, so the choice is made before anything lands in the cart (row 184). */
+function VariantPicker({
+  p,
+  priceFor,
+  onPick,
+  onClose,
+}: {
+  p: Product;
+  priceFor: (variantId: string) => number;
+  onPick: (variantId: string) => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      onClick={onClose}
+      style={{ position: "fixed", inset: 0, zIndex: 40, display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "var(--om-scrim)", backdropFilter: "blur(10px) saturate(140%)" }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label={`Choose a variant of ${p.name}`}
+        style={{ width: "min(460px,100%)", borderRadius: 16, background: "var(--surface-card)", border: "1px solid var(--border-default)", boxShadow: "var(--om-overlay-shadow)", padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
+      >
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text-primary)" }}>{p.name}</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>Which one is going on the order?</div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: "50vh", overflowY: "auto" }}>
+          {(p.variants || []).map((v) => {
+            const none = p.track_stock && Number(v.stock) <= 0;
+            return (
+              <div
+                key={v.id}
+                onClick={() => onPick(v.id)}
+                style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border-default)", background: "var(--surface-raised)" }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>{v.name}</div>
+                  <div style={{ fontSize: 11, color: none ? "var(--attention)" : "var(--text-faint)" }}>
+                    {v.sku ? `${v.sku} · ` : ""}
+                    {p.track_stock ? (none ? "none on hand" : `${qtyText(Number(v.stock), p.unit)} on hand`) : "stock not tracked"}
+                  </div>
+                </div>
+                <div className="tabular" style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
+                  {AUD(priceFor(v.id))} <span style={{ fontSize: 11, fontWeight: 400, color: "var(--text-faint)" }}>/ {p.unit}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <Button variant="ghost" size="md" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

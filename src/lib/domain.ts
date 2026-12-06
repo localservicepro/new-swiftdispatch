@@ -12,7 +12,7 @@ import type {
   Product,
   ProductUnit,
   Special,
-  Suburb, PaymentMethod, TeamMember } from "./types";
+  Suburb, PaymentMethod, TeamMember, CustomerPrice } from "./types";
 
 export const AUD = (n: number) =>
   "$" + n.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -167,14 +167,52 @@ export const placedText = (ts: string) => {
 
 /* A special is a property of the price list — one resolver, best discount wins,
    overlapping specials never stack. */
+/* A variable product sells at its variant's price; the product's own price is
+   the first variant's and only stands in when no variant was chosen. */
+export const variantOf = (p: Product | undefined, variantId: string | null | undefined) =>
+  p && variantId ? (p.variants || []).find((v) => v.id === variantId) || null : null;
+
+export const basePrice = (p: Product | undefined, variantId?: string | null): number => {
+  if (!p) return 0;
+  const v = variantOf(p, variantId);
+  return Number(v ? v.price : p.price);
+};
+
+/* The line as it reads on paper: "Pavers — Charcoal". */
+export const lineName = (p: Product | undefined, variantId: string | null | undefined, fallback?: string | null) => {
+  const v = variantOf(p, variantId);
+  return (p?.name || fallback || "Item") + (v ? ` — ${v.name}` : "");
+};
+
+/* Where an emailed invoice goes: the accounts contact's address, or failing
+   that the first contact with one (row 238). */
+export const invoiceEmailOf = (c: Customer | null | undefined): string | null => {
+  if (!c) return null;
+  const accounts = c.contacts.find((x) => x.roles.includes("Accounts") && x.email);
+  return (accounts || c.contacts.find((x) => x.email))?.email || null;
+};
+
+/* An agreed rate for this customer, if one is on file (row 229). */
+export const agreedPrice = (
+  prices: CustomerPrice[] | undefined,
+  customerId: string | null | undefined,
+  productId: string | null | undefined
+): number | null => {
+  if (!prices || !customerId || !productId) return null;
+  const hit = prices.find((x) => x.customer_id === customerId && x.product_id === productId);
+  return hit ? Number(hit.price) : null;
+};
+
 export const unitPrice = (
   p: Product | undefined,
   specials: Special[],
-  categoryNameById: (id: string | null) => string | null
+  categoryNameById: (id: string | null) => string | null,
+  variantId?: string | null
 ): number => {
   if (!p) return 0;
   const today = todayIso();
-  let best = p.price;
+  const list = basePrice(p, variantId);
+  let best = list;
   for (const s of specials) {
     if (!s.active) continue;
     if (s.from_date && today < s.from_date) continue;
@@ -184,7 +222,7 @@ export const unitPrice = (
       (s.scope === "category" && s.category_id != null && s.category_id === p.category_id) ||
       (s.scope === "products" && (s.product_ids || []).includes(p.id));
     if (!hit) continue;
-    const v = s.kind === "percent" ? p.price * (1 - s.value / 100) : p.price - s.value;
+    const v = s.kind === "percent" ? list * (1 - s.value / 100) : list - s.value;
     if (v < best) best = v;
   }
   void categoryNameById;
@@ -268,7 +306,7 @@ export const itemsText = (items: OrderItem[], productById: Map<string, Product>)
   items
     .map((i) => {
       const p = i.product_id ? productById.get(i.product_id) : undefined;
-      return `${qtyText(Number(i.qty), p?.unit || "each")} ${p?.name || i.description || "Item"}${i.backordered ? " (backorder)" : ""}`;
+      return `${qtyText(Number(i.qty), p?.unit || "each")} ${lineName(p, i.variant_id, i.description)}${i.backordered ? " (backorder)" : ""}`;
     })
     .join(" · ");
 

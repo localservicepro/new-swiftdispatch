@@ -49,6 +49,7 @@ const EMAIL_META: Record<string, { label: string; hint: string }> = {
   receipt: { label: "Yard sale receipt", hint: "Emailed if the customer at the counter asks for one." },
   pin: { label: "Portal PIN", hint: "Sent when a customer resets their portal PIN." },
   statement: { label: "Monthly statement", hint: "Sent to the accounts contact on each account." },
+  invoice: { label: "Invoice when finished", hint: "Sent to customers with \"Email the invoice when the order is finished\" switched on, once the order is delivered or collected." },
 };
 
 export default function Settings() {
