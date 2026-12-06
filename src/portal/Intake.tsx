@@ -90,6 +90,9 @@ type Strings = {
   streetHint: string;
   suburbHint: string;
   notesHint: string;
+  deliverYes: string;
+  deliverNo: string;
+  outsideVic: string;
 };
 
 const T: Record<Lang, Strings> = {
@@ -127,6 +130,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "Start typing your street and pick it from the list",
     suburbHint: "e.g. Surrey Hills or 3127",
     notesHint: "Gate codes, where to tip, who to call",
+    deliverYes: "We deliver to {s}.",
+    deliverNo: "{s} is outside our delivery area. You can still order for pickup, or ask at the counter.",
+    outsideVic: "That address is outside Victoria.",
   },
   zh: {
     welcome: "欢迎光临",
@@ -162,6 +168,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "输入街道名称并从列表中选择",
     suburbHint: "例如 Surrey Hills 或 3127",
     notesHint: "门禁密码、卸货位置、联系人",
+    deliverYes: "我们可送货至 {s}。",
+    deliverNo: "{s} 不在我们的送货范围内。您仍可下单自取，或在柜台咨询。",
+    outsideVic: "该地址不在维多利亚州。",
   },
   vi: {
     welcome: "Chào mừng quý khách",
@@ -197,6 +206,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "Nhập tên đường và chọn từ danh sách",
     suburbHint: "ví dụ Surrey Hills hoặc 3127",
     notesHint: "Mã cổng, chỗ đổ hàng, người liên hệ",
+    deliverYes: "Chúng tôi giao hàng đến {s}.",
+    deliverNo: "{s} nằm ngoài khu vực giao hàng. Bạn vẫn có thể đặt hàng và tự đến lấy, hoặc hỏi tại quầy.",
+    outsideVic: "Địa chỉ này nằm ngoài bang Victoria.",
   },
   el: {
     welcome: "Καλώς ήρθατε",
@@ -232,6 +244,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "Πληκτρολογήστε την οδό και επιλέξτε από τη λίστα",
     suburbHint: "π.χ. Surrey Hills ή 3127",
     notesHint: "Κωδικοί πόρτας, πού να αφήσουμε, ποιον να καλέσουμε",
+    deliverYes: "Παραδίδουμε στο {s}.",
+    deliverNo: "Το {s} είναι εκτός περιοχής παράδοσης. Μπορείτε να παραγγείλετε για παραλαβή ή να ρωτήσετε στο ταμείο.",
+    outsideVic: "Η διεύθυνση είναι εκτός Βικτώριας.",
   },
   it: {
     welcome: "Benvenuti",
@@ -267,6 +282,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "Scrivi la via e scegli dall'elenco",
     suburbHint: "es. Surrey Hills o 3127",
     notesHint: "Codici cancello, dove scaricare, chi chiamare",
+    deliverYes: "Consegniamo a {s}.",
+    deliverNo: "{s} è fuori dalla nostra zona di consegna. Puoi comunque ordinare con ritiro, o chiedere al banco.",
+    outsideVic: "Quell'indirizzo è fuori dal Victoria.",
   },
   ar: {
     welcome: "أهلاً وسهلاً",
@@ -302,6 +320,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "اكتب اسم الشارع واختره من القائمة",
     suburbHint: "مثال Surrey Hills أو 3127",
     notesHint: "رمز البوابة، مكان التفريغ، من نتصل به",
+    deliverYes: "نقوم بالتوصيل إلى {s}.",
+    deliverNo: "{s} خارج منطقة التوصيل. يمكنك الطلب مع الاستلام من المحل أو السؤال عند المنضدة.",
+    outsideVic: "هذا العنوان خارج ولاية فيكتوريا.",
   },
   hi: {
     welcome: "स्वागत है",
@@ -337,6 +358,9 @@ const T: Record<Lang, Strings> = {
     streetHint: "अपनी सड़क टाइप करें और सूची से चुनें",
     suburbHint: "जैसे Surrey Hills या 3127",
     notesHint: "गेट कोड, कहाँ उतारें, किसे फ़ोन करें",
+    deliverYes: "हम {s} तक डिलीवरी करते हैं।",
+    deliverNo: "{s} हमारे डिलीवरी क्षेत्र से बाहर है। आप पिकअप के लिए ऑर्डर कर सकते हैं, या काउंटर पर पूछें।",
+    outsideVic: "यह पता विक्टोरिया से बाहर है।",
   },
 };
 
@@ -367,6 +391,29 @@ export default function Intake() {
   const current = steps[Math.min(step, steps.length - 1)];
   const stepOk = (k: typeof current) =>
     k === "who" ? !!f.name.trim() && (!!f.phone.trim() || !!f.email.trim()) : k === "business" ? !!f.company.trim() : true;
+
+  /* The delivery area is the suburb rate list. The tablet reads names and
+     postcodes only, to say up front whether the yard delivers there. */
+  const [area, setArea] = useState<{ name: string; postcode: string }[]>([]);
+  useEffect(() => {
+    void supabase
+      .from("suburbs")
+      .select("name,postcode")
+      .eq("active", true)
+      .then(({ data }) => setArea(((data as any[]) || []).map((r) => ({ name: String(r.name), postcode: String(r.postcode || "") }))));
+  }, []);
+  const [outside, setOutside] = useState(false);
+  const areaCheck = useMemo<{ ok: boolean; label: string } | null>(() => {
+    const typed = f.suburb.trim();
+    if (!typed || area.length === 0) return null;
+    const pc = (typed.match(/\b(\d{4})\b/) || [])[1];
+    const name = typed.replace(/\b\d{4}\b/, "").replace(/,?\s*(VIC|Victoria)\b.*$/i, "").trim().toLowerCase();
+    const hit = area.find((a) => (name && a.name.toLowerCase() === name) || (pc && a.postcode === pc && (!name || a.name.toLowerCase() === name)));
+    if (hit) return { ok: true, label: hit.name };
+    if (name.length < 3 && !pc) return null;
+    const shown = typed.replace(/\b\d{4}\b/, "").replace(/,?\s*(VIC|Victoria)\b.*$/i, "").replace(/,\s*$/, "").trim();
+    return { ok: false, label: shown || typed };
+  }, [f.suburb, area]);
 
   useEffect(() => {
     void supabase
@@ -618,11 +665,29 @@ export default function Intake() {
                     label={opt(t.street)}
                     placeholder={t.streetHint}
                     value={f.street}
-                    onChange={(v) => patch({ street: v })}
-                    onPlace={(street, suburb) => patch({ street, suburb })}
+                    onChange={(v) => {
+                      setOutside(false);
+                      patch({ street: v });
+                    }}
+                    onPlace={(street, suburb, inVic) => {
+                      setOutside(!inVic);
+                      patch({ street, suburb: inVic ? suburb : f.suburb });
+                    }}
                     style={inputStyle}
                   />
-                  <Input size="lg" label={opt(t.suburb)} placeholder={t.suburbHint} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="off" style={inputStyle} />
+                  {outside && <div style={{ fontSize: 13, color: "var(--feedback-danger)", marginTop: -6 }}>{t.outsideVic}</div>}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <Input size="lg" label={opt(t.suburb)} placeholder={t.suburbHint} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="off" style={inputStyle} />
+                    {areaCheck && (
+                      <div
+                        role="status"
+                        style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 13, lineHeight: 1.45, color: areaCheck.ok ? "var(--feedback-success)" : "#8a5a0b", textWrap: "pretty" as any }}
+                      >
+                        <Icon name={areaCheck.ok ? "check" : "triangle-alert"} size={14} />
+                        <span>{(areaCheck.ok ? t.deliverYes : t.deliverNo).replace("{s}", areaCheck.label)}</span>
+                      </div>
+                    )}
+                  </div>
                   <Textarea size="md" label={opt(t.notes)} placeholder={t.notesHint} value={f.notes} onChange={(v: any) => patch({ notes: typeof v === "string" ? v : v.target.value })} rows={2} />
                 </div>
               )}
@@ -666,7 +731,7 @@ function StreetField({
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
-  onPlace: (street: string, suburb: string) => void;
+  onPlace: (street: string, suburb: string, inVic: boolean) => void;
   style?: React.CSSProperties;
 }) {
   const [items, setItems] = useState<PlaceSuggestion[]>([]);
@@ -682,8 +747,11 @@ function StreetField({
     }
     const ctrl = new AbortController();
     const t = setTimeout(() => {
+      /* The request is boxed to Victoria already; the box is a rectangle,
+         so a border town can slip in. Google names the state in the
+         second line, and anything not VIC is dropped here. */
       fetchSuggestions(text, ctrl.signal)
-        .then((xs) => setItems(xs.slice(0, 5)))
+        .then((xs) => setItems(xs.filter((x) => /\bVIC\b/.test(x.secondary)).slice(0, 5)))
         .catch(() => setItems([]));
     }, 250);
     return () => {
@@ -699,8 +767,9 @@ function StreetField({
     const r = await fetchPlace(pl.placeId).catch(() => null);
     const street = r?.street || pl.main;
     const suburb = r ? [r.suburbName, r.postcode].filter(Boolean).join(" ") : pl.secondary.replace(/\s*VIC.*$/i, "");
+    const inVic = r ? !r.state || r.state.toUpperCase() === "VIC" : true;
     setPicked(street);
-    onPlace(street, suburb);
+    onPlace(street, suburb, inVic);
   };
 
   const shown = open && items.length > 0;
