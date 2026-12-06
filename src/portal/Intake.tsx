@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { Button, Card, Icon, Input, Textarea } from "../design-system/components.js";
 import { PALM_LOGO_PNG } from "../print/logo";
+import { fetchPlace, fetchSuggestions, hasPlacesKey, type PlaceSuggestion } from "../lib/googleMaps";
 
 /* The yard's palm and its green, the same ones on the printed invoice, so the
    tablet on the counter looks like it belongs to the shop and not to us. */
@@ -86,6 +87,9 @@ type Strings = {
   next: string;
   back: string;
   step: string;
+  streetHint: string;
+  suburbHint: string;
+  notesHint: string;
 };
 
 const T: Record<Lang, Strings> = {
@@ -120,6 +124,9 @@ const T: Record<Lang, Strings> = {
     next: "Next",
     back: "Back",
     step: "Step {n} of {m}",
+    streetHint: "Start typing your street and pick it from the list",
+    suburbHint: "e.g. Surrey Hills or 3127",
+    notesHint: "Gate codes, where to tip, who to call",
   },
   zh: {
     welcome: "欢迎光临",
@@ -152,6 +159,9 @@ const T: Record<Lang, Strings> = {
     next: "下一步",
     back: "返回",
     step: "第 {n} 步，共 {m} 步",
+    streetHint: "输入街道名称并从列表中选择",
+    suburbHint: "例如 Surrey Hills 或 3127",
+    notesHint: "门禁密码、卸货位置、联系人",
   },
   vi: {
     welcome: "Chào mừng quý khách",
@@ -184,6 +194,9 @@ const T: Record<Lang, Strings> = {
     next: "Tiếp tục",
     back: "Quay lại",
     step: "Bước {n} / {m}",
+    streetHint: "Nhập tên đường và chọn từ danh sách",
+    suburbHint: "ví dụ Surrey Hills hoặc 3127",
+    notesHint: "Mã cổng, chỗ đổ hàng, người liên hệ",
   },
   el: {
     welcome: "Καλώς ήρθατε",
@@ -216,6 +229,9 @@ const T: Record<Lang, Strings> = {
     next: "Επόμενο",
     back: "Πίσω",
     step: "Βήμα {n} από {m}",
+    streetHint: "Πληκτρολογήστε την οδό και επιλέξτε από τη λίστα",
+    suburbHint: "π.χ. Surrey Hills ή 3127",
+    notesHint: "Κωδικοί πόρτας, πού να αφήσουμε, ποιον να καλέσουμε",
   },
   it: {
     welcome: "Benvenuti",
@@ -248,6 +264,9 @@ const T: Record<Lang, Strings> = {
     next: "Avanti",
     back: "Indietro",
     step: "Passo {n} di {m}",
+    streetHint: "Scrivi la via e scegli dall'elenco",
+    suburbHint: "es. Surrey Hills o 3127",
+    notesHint: "Codici cancello, dove scaricare, chi chiamare",
   },
   ar: {
     welcome: "أهلاً وسهلاً",
@@ -280,6 +299,9 @@ const T: Record<Lang, Strings> = {
     next: "التالي",
     back: "رجوع",
     step: "الخطوة {n} من {m}",
+    streetHint: "اكتب اسم الشارع واختره من القائمة",
+    suburbHint: "مثال Surrey Hills أو 3127",
+    notesHint: "رمز البوابة، مكان التفريغ، من نتصل به",
   },
   hi: {
     welcome: "स्वागत है",
@@ -312,6 +334,9 @@ const T: Record<Lang, Strings> = {
     next: "आगे",
     back: "पीछे",
     step: "चरण {n} / {m}",
+    streetHint: "अपनी सड़क टाइप करें और सूची से चुनें",
+    suburbHint: "जैसे Surrey Hills या 3127",
+    notesHint: "गेट कोड, कहाँ उतारें, किसे फ़ोन करें",
   },
 };
 
@@ -589,9 +614,16 @@ export default function Intake() {
               {current === "where" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.address}</div>
-                  <Input size="lg" label={opt(t.street)} value={f.street} onChange={(e: any) => patch({ street: e.target.value })} autoComplete="street-address" autoFocus style={inputStyle} />
-                  <Input size="lg" label={opt(t.suburb)} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="address-level2" style={inputStyle} />
-                  <Textarea size="md" label={opt(t.notes)} value={f.notes} onChange={(v: any) => patch({ notes: typeof v === "string" ? v : v.target.value })} rows={2} />
+                  <StreetField
+                    label={opt(t.street)}
+                    placeholder={t.streetHint}
+                    value={f.street}
+                    onChange={(v) => patch({ street: v })}
+                    onPlace={(street, suburb) => patch({ street, suburb })}
+                    style={inputStyle}
+                  />
+                  <Input size="lg" label={opt(t.suburb)} placeholder={t.suburbHint} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="off" style={inputStyle} />
+                  <Textarea size="md" label={opt(t.notes)} placeholder={t.notesHint} value={f.notes} onChange={(v: any) => patch({ notes: typeof v === "string" ? v : v.target.value })} rows={2} />
                 </div>
               )}
 
@@ -613,6 +645,146 @@ export default function Intake() {
           </Card>
         )}
       </div>
+    </div>
+  );
+}
+
+/* The street, with Google's suggestions underneath (Victoria only) in a list
+   drawn by the page, so the browser's own saved-address popup — which offers
+   whatever the last person typed into any website — stays out of the way.
+   A pick fills the street and the suburb; both stay editable. Without a
+   Google key it is a plain text field. */
+function StreetField({
+  label,
+  placeholder,
+  value,
+  onChange,
+  onPlace,
+  style,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  onPlace: (street: string, suburb: string) => void;
+  style?: React.CSSProperties;
+}) {
+  const [items, setItems] = useState<PlaceSuggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [picked, setPicked] = useState("");
+  useEffect(() => {
+    if (!hasPlacesKey() || !open || value === picked) return;
+    const text = value.trim();
+    if (text.length < 3) {
+      setItems([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      fetchSuggestions(text, ctrl.signal)
+        .then((xs) => setItems(xs.slice(0, 5)))
+        .catch(() => setItems([]));
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [value, open, picked]);
+
+  const choose = async (pl: PlaceSuggestion) => {
+    setOpen(false);
+    setItems([]);
+    setActive(-1);
+    const r = await fetchPlace(pl.placeId).catch(() => null);
+    const street = r?.street || pl.main;
+    const suburb = r ? [r.suburbName, r.postcode].filter(Boolean).join(" ") : pl.secondary.replace(/\s*VIC.*$/i, "");
+    setPicked(street);
+    onPlace(street, suburb);
+  };
+
+  const shown = open && items.length > 0;
+  return (
+    <div
+      style={{ position: "relative" }}
+      onFocusCapture={() => setOpen(true)}
+      onBlurCapture={() => setTimeout(() => setOpen(false), 150)}
+    >
+      <Input
+        size="lg"
+        label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e: any) => {
+          onChange(e.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onKeyDown={(e: any) => {
+          if (!shown) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((i) => Math.min(items.length - 1, i + 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((i) => Math.max(0, i - 1));
+          } else if (e.key === "Enter" && active >= 0) {
+            e.preventDefault();
+            void choose(items[active]);
+          } else if (e.key === "Escape") setOpen(false);
+        }}
+        autoComplete="off"
+        autoFocus
+        role="combobox"
+        aria-expanded={shown}
+        style={style}
+      />
+      {shown && (
+        <div
+          role="listbox"
+          style={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            right: 0,
+            zIndex: 20,
+            marginTop: 6,
+            background: "#ffffff",
+            border: "1px solid var(--border-default)",
+            borderRadius: 12,
+            boxShadow: "0 12px 32px rgba(13,20,36,.14)",
+            overflow: "hidden",
+          }}
+        >
+          {items.map((it, i) => (
+            <div
+              key={it.placeId}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                void choose(it);
+              }}
+              onMouseEnter={() => setActive(i)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                padding: "12px 14px",
+                cursor: "pointer",
+                background: i === active ? "var(--surface-active)" : "transparent",
+                borderTop: i ? "1px solid var(--border-subtle)" : "none",
+              }}
+            >
+              <Icon name="map-pin" size={16} color="var(--brand-primary)" />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 16, fontWeight: 600, color: "var(--text-primary)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.main}</div>
+                <div style={{ fontSize: 13, color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.secondary}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
