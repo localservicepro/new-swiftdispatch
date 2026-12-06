@@ -145,7 +145,7 @@ export const GUIDES: Guide[] = [
     screen: "Customers",
     nav: "customers",
     part: "The intake form",
-    what: "#/intake is a public page where a new customer types their own name, phone, email, business and ABN in their own language and is handed a short code. Type the code into Add a customer and the form fills itself in; forms filled in and not yet used are listed there too.",
+    what: "#/intake is a public page where a new customer picks a language and answers three short screens: who they are, whether they order as themselves or a business (the business name and ABN are only asked if so), and where deliveries go. They are handed a short code. Type the code into Add a customer and the form fills itself in; forms filled in and not yet used are listed there too.",
     note: "Open it on the counter tablet, or copy the link from Add a customer and text it to someone ordering over the phone.",
   },
   {

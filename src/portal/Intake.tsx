@@ -83,18 +83,21 @@ type Strings = {
   showCode: string;
   another: string;
   optional: string;
+  next: string;
+  back: string;
+  step: string;
 };
 
 const T: Record<Lang, Strings> = {
   en: {
     welcome: "Welcome",
     title: "Your details",
-    intro: "Fill this in once. You will get a short code — show it at the counter or read it out over the phone and we will have everything ready.",
+    intro: "A few short questions. You will get a code at the end — show it at the counter or read it out over the phone and we will have everything ready.",
     language: "Language",
     name: "Your name",
     phone: "Mobile phone",
     email: "Email",
-    business: "Ordering for a business?",
+    business: "About the business",
     company: "Business name",
     tradingAs: "Trading as (if different)",
     abn: "ABN",
@@ -114,6 +117,9 @@ const T: Record<Lang, Strings> = {
     showCode: "Show this code at the counter, or read it out on the phone, and we will have your details ready.",
     another: "Fill in another",
     optional: "optional",
+    next: "Next",
+    back: "Back",
+    step: "Step {n} of {m}",
   },
   zh: {
     welcome: "欢迎光临",
@@ -123,7 +129,7 @@ const T: Record<Lang, Strings> = {
     name: "您的姓名",
     phone: "手机号码",
     email: "电子邮箱",
-    business: "是否代表公司订购？",
+    business: "公司资料",
     company: "公司名称",
     tradingAs: "经营名称（如不同）",
     abn: "ABN（澳洲商业号码）",
@@ -143,6 +149,9 @@ const T: Record<Lang, Strings> = {
     showCode: "请在柜台出示此代码，或在电话中读出，我们就会准备好您的资料。",
     another: "再填一份",
     optional: "选填",
+    next: "下一步",
+    back: "返回",
+    step: "第 {n} 步，共 {m} 步",
   },
   vi: {
     welcome: "Chào mừng quý khách",
@@ -152,7 +161,7 @@ const T: Record<Lang, Strings> = {
     name: "Họ và tên",
     phone: "Số điện thoại di động",
     email: "Email",
-    business: "Đặt hàng cho doanh nghiệp?",
+    business: "Thông tin doanh nghiệp",
     company: "Tên doanh nghiệp",
     tradingAs: "Tên giao dịch (nếu khác)",
     abn: "ABN",
@@ -172,6 +181,9 @@ const T: Record<Lang, Strings> = {
     showCode: "Đưa mã này ở quầy hoặc đọc qua điện thoại, chúng tôi sẽ có sẵn thông tin của bạn.",
     another: "Điền thêm một phiếu khác",
     optional: "không bắt buộc",
+    next: "Tiếp tục",
+    back: "Quay lại",
+    step: "Bước {n} / {m}",
   },
   el: {
     welcome: "Καλώς ήρθατε",
@@ -181,7 +193,7 @@ const T: Record<Lang, Strings> = {
     name: "Το όνομά σας",
     phone: "Κινητό τηλέφωνο",
     email: "Email",
-    business: "Παραγγέλνετε για επιχείρηση;",
+    business: "Στοιχεία επιχείρησης",
     company: "Επωνυμία επιχείρησης",
     tradingAs: "Εμπορική ονομασία (αν διαφέρει)",
     abn: "ABN",
@@ -201,6 +213,9 @@ const T: Record<Lang, Strings> = {
     showCode: "Δείξτε αυτόν τον κωδικό στο ταμείο ή πείτε τον στο τηλέφωνο και θα έχουμε τα στοιχεία σας έτοιμα.",
     another: "Συμπλήρωση άλλης φόρμας",
     optional: "προαιρετικό",
+    next: "Επόμενο",
+    back: "Πίσω",
+    step: "Βήμα {n} από {m}",
   },
   it: {
     welcome: "Benvenuti",
@@ -210,7 +225,7 @@ const T: Record<Lang, Strings> = {
     name: "Nome e cognome",
     phone: "Cellulare",
     email: "Email",
-    business: "Ordini per un'azienda?",
+    business: "Dati dell'azienda",
     company: "Nome dell'azienda",
     tradingAs: "Nome commerciale (se diverso)",
     abn: "ABN",
@@ -230,6 +245,9 @@ const T: Record<Lang, Strings> = {
     showCode: "Mostra questo codice al banco o leggilo al telefono e avremo i tuoi dati pronti.",
     another: "Compila un altro modulo",
     optional: "facoltativo",
+    next: "Avanti",
+    back: "Indietro",
+    step: "Passo {n} di {m}",
   },
   ar: {
     welcome: "أهلاً وسهلاً",
@@ -239,7 +257,7 @@ const T: Record<Lang, Strings> = {
     name: "اسمك",
     phone: "رقم الجوال",
     email: "البريد الإلكتروني",
-    business: "هل تطلب لصالح شركة؟",
+    business: "بيانات الشركة",
     company: "اسم الشركة",
     tradingAs: "الاسم التجاري (إن اختلف)",
     abn: "رقم ABN",
@@ -259,6 +277,9 @@ const T: Record<Lang, Strings> = {
     showCode: "أظهر هذا الرمز عند المنضدة أو اقرأه عبر الهاتف وستكون بياناتك جاهزة.",
     another: "تعبئة نموذج آخر",
     optional: "اختياري",
+    next: "التالي",
+    back: "رجوع",
+    step: "الخطوة {n} من {m}",
   },
   hi: {
     welcome: "स्वागत है",
@@ -268,7 +289,7 @@ const T: Record<Lang, Strings> = {
     name: "आपका नाम",
     phone: "मोबाइल नंबर",
     email: "ईमेल",
-    business: "क्या किसी व्यवसाय के लिए ऑर्डर कर रहे हैं?",
+    business: "व्यवसाय की जानकारी",
     company: "व्यवसाय का नाम",
     tradingAs: "व्यापारिक नाम (यदि अलग हो)",
     abn: "ABN",
@@ -288,6 +309,9 @@ const T: Record<Lang, Strings> = {
     showCode: "यह कोड काउंटर पर दिखाएँ या फ़ोन पर बताएँ, और आपकी जानकारी तैयार मिलेगी।",
     another: "एक और फ़ॉर्म भरें",
     optional: "वैकल्पिक",
+    next: "आगे",
+    back: "पीछे",
+    step: "चरण {n} / {m}",
   },
 };
 
@@ -305,6 +329,19 @@ export default function Intake() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"" | "required" | "failed">("");
   const [code, setCode] = useState<string | null>(null);
+  /* The form is a survey (one question group a screen, nothing to scroll on
+     a counter tablet): who, ordering as, the business if it is one, where
+     deliveries go. The business screen only exists once "A business" is
+     picked, which is what the old form left people guessing at. */
+  const [step, setStep] = useState(0);
+  const [chosen, setChosen] = useState(false);
+  const steps = useMemo<("who" | "kind" | "business" | "where")[]>(
+    () => (f.kind === "company" ? ["who", "kind", "business", "where"] : ["who", "kind", "where"]),
+    [f.kind]
+  );
+  const current = steps[Math.min(step, steps.length - 1)];
+  const stepOk = (k: typeof current) =>
+    k === "who" ? !!f.name.trim() && (!!f.phone.trim() || !!f.email.trim()) : k === "business" ? !!f.company.trim() : true;
 
   useEffect(() => {
     void supabase
@@ -315,7 +352,7 @@ export default function Intake() {
       .then(({ data }) => setYard((data as any)?.name || YARD_NAME));
   }, []);
 
-  const complete = useMemo(() => !!f.name.trim() && (!!f.phone.trim() || !!f.email.trim()), [f]);
+  const complete = useMemo(() => stepOk("who") && stepOk("business"), [f]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     if (busy) return;
@@ -327,13 +364,13 @@ export default function Intake() {
         name: f.name,
         phone: f.phone,
         email: f.email,
-        company: f.kind === "company" || f.company.trim() ? f.company : "",
+        company: f.kind === "company" ? f.company : "",
         trading_as: f.tradingAs,
         abn: f.abn,
         street: f.street,
         suburb: f.suburb,
         notes: f.notes,
-        kind: f.kind === "company" || f.company.trim() ? "company" : "person",
+        kind: f.kind,
         language: lang,
       },
     });
@@ -347,6 +384,8 @@ export default function Intake() {
     setF({ name: "", phone: "", email: "", company: "", tradingAs: "", abn: "", street: "", suburb: "", notes: "", kind: "person" });
     setCode(null);
     setError("");
+    setStep(0);
+    setChosen(false);
     setStage("language");
   };
 
@@ -360,11 +399,32 @@ export default function Intake() {
   const pick = (id: Lang) => {
     setLang(id);
     setError("");
+    setStep(0);
+    setChosen(false);
     setStage("form");
     window.scrollTo(0, 0);
   };
 
   const opt = (label: string) => `${label} (${t.optional})`;
+  const next = () => {
+    if (!stepOk(current)) return setError("required");
+    setError("");
+    if (step >= steps.length - 1) return void submit();
+    setStep(step + 1);
+  };
+  const back = () => {
+    setError("");
+    if (step === 0) return setStage("language");
+    setStep(step - 1);
+  };
+  const pickKind = (k: "person" | "company") => {
+    patch({ kind: k });
+    setChosen(true);
+    setError("");
+    setStep(step + 1);
+  };
+  const stepLabel = t.step.replace("{n}", String(step + 1)).replace("{m}", String(steps.length));
+  const inputStyle = { fontSize: 18 } as React.CSSProperties;
 
   return (
     <div
@@ -448,67 +508,105 @@ export default function Intake() {
           </Card>
         ) : (
           <Card padding="default">
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".1em", color: "var(--brand-primary)", marginBottom: 4 }}>{t.welcome}</div>
-                <div style={{ fontSize: 22, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.title}</div>
-                <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4, textWrap: "pretty" as any }}>{t.intro}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 18, minHeight: 380 }}>
+              {/* Step counter and a bar that fills as they go. */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".1em", color: "var(--brand-primary)" }}>{stepLabel}</div>
+                  {step === 0 && <div style={{ fontSize: 12, color: "var(--text-faint)" }}>{t.welcome}</div>}
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {steps.map((k, i) => (
+                    <div key={k} style={{ flex: 1, height: 5, borderRadius: 3, background: i <= step ? "var(--brand-primary)" : "var(--border-default)", transition: "background .2s" }} />
+                  ))}
+                </div>
               </div>
 
-              <Input size="lg" label={t.name} value={f.name} onChange={(e: any) => patch({ name: e.target.value })} autoComplete="name" />
-              <Input size="lg" label={t.phone} type="tel" value={f.phone} onChange={(e: any) => patch({ phone: e.target.value })} autoComplete="tel" />
-              <Input size="lg" label={opt(t.email)} type="email" value={f.email} onChange={(e: any) => patch({ email: e.target.value })} autoComplete="email" />
+              {current === "who" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div>
+                    <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.title}</div>
+                    <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4, textWrap: "pretty" as any }}>{t.intro}</div>
+                  </div>
+                  <Input size="lg" label={t.name} value={f.name} onChange={(e: any) => patch({ name: e.target.value })} autoComplete="name" autoFocus style={inputStyle} />
+                  <Input size="lg" label={t.phone} type="tel" value={f.phone} onChange={(e: any) => patch({ phone: e.target.value })} autoComplete="tel" style={inputStyle} />
+                  <Input size="lg" label={opt(t.email)} type="email" value={f.email} onChange={(e: any) => patch({ email: e.target.value })} autoComplete="email" style={inputStyle} />
+                </div>
+              )}
 
-              <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)", marginTop: 6 }}>{t.business}</div>
-              <Input size="lg" label={opt(t.company)} value={f.company} onChange={(e: any) => patch({ company: e.target.value, kind: e.target.value.trim() ? "company" : f.kind })} autoComplete="organization" />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
-                <Input size="md" label={opt(t.tradingAs)} value={f.tradingAs} onChange={(e: any) => patch({ tradingAs: e.target.value })} />
-                <Input size="md" label={opt(t.abn)} value={f.abn} onChange={(e: any) => patch({ abn: e.target.value })} inputMode="numeric" />
-              </div>
+              {current === "kind" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.kind}</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+                    {(["person", "company"] as const).map((k) => {
+                      const on = chosen && f.kind === k;
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => pickKind(k)}
+                          aria-pressed={on}
+                          style={{
+                            cursor: "pointer",
+                            font: "inherit",
+                            fontSize: 19,
+                            fontWeight: 600,
+                            padding: "34px 14px",
+                            borderRadius: 14,
+                            border: `2px solid ${on ? "var(--brand-primary)" : "var(--border-default)"}`,
+                            background: on ? "var(--om-chip-active-bg)" : "#ffffff",
+                            color: "var(--text-primary)",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 12,
+                            boxShadow: "0 1px 2px rgba(13,20,36,.05)",
+                          }}
+                        >
+                          <Icon name={k === "person" ? "user" : "building-2"} size={30} color="var(--brand-primary)" />
+                          {k === "person" ? t.person : t.forBusiness}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-              <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)", marginTop: 6 }}>{t.address}</div>
-              <Input size="lg" label={opt(t.street)} value={f.street} onChange={(e: any) => patch({ street: e.target.value })} autoComplete="street-address" />
-              <Input size="lg" label={opt(t.suburb)} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="address-level2" />
-              <Textarea size="md" label={opt(t.notes)} value={f.notes} onChange={(v: any) => patch({ notes: typeof v === "string" ? v : v.target.value })} rows={2} />
+              {current === "business" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.business}</div>
+                  <Input size="lg" label={t.company} value={f.company} onChange={(e: any) => patch({ company: e.target.value })} autoComplete="organization" autoFocus style={inputStyle} />
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
+                    <Input size="lg" label={opt(t.tradingAs)} value={f.tradingAs} onChange={(e: any) => patch({ tradingAs: e.target.value })} style={inputStyle} />
+                    <Input size="lg" label={opt(t.abn)} value={f.abn} onChange={(e: any) => patch({ abn: e.target.value })} inputMode="numeric" style={inputStyle} />
+                  </div>
+                </div>
+              )}
 
-              <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".08em", color: "var(--text-faint)", marginTop: 6 }}>{t.kind}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                {(["person", "company"] as const).map((k) => {
-                  const on = f.kind === k;
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => patch({ kind: k })}
-                      aria-pressed={on}
-                      style={{
-                        cursor: "pointer",
-                        font: "inherit",
-                        fontSize: 15,
-                        fontWeight: 600,
-                        padding: "14px 10px",
-                        borderRadius: 10,
-                        border: `2px solid ${on ? "var(--brand-primary)" : "var(--border-default)"}`,
-                        background: on ? "var(--om-chip-active-bg)" : "var(--surface-raised)",
-                        color: "var(--text-primary)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                      }}
-                    >
-                      <Icon name={k === "person" ? "user" : "building-2"} size={16} />
-                      {k === "person" ? t.person : t.forBusiness}
-                    </button>
-                  );
-                })}
-              </div>
+              {current === "where" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.address}</div>
+                  <Input size="lg" label={opt(t.street)} value={f.street} onChange={(e: any) => patch({ street: e.target.value })} autoComplete="street-address" autoFocus style={inputStyle} />
+                  <Input size="lg" label={opt(t.suburb)} value={f.suburb} onChange={(e: any) => patch({ suburb: e.target.value })} autoComplete="address-level2" style={inputStyle} />
+                  <Textarea size="md" label={opt(t.notes)} value={f.notes} onChange={(v: any) => patch({ notes: typeof v === "string" ? v : v.target.value })} rows={2} />
+                </div>
+              )}
 
               {error && <div style={{ fontSize: 13, color: "var(--feedback-danger)", textWrap: "pretty" as any }}>{error === "required" ? t.required : t.failed}</div>}
 
-              <Button variant="primary" size="lg" fullWidth loading={busy} onClick={() => void submit()}>
-                {busy ? t.sending : t.submit}
-              </Button>
+              <div style={{ display: "flex", gap: 10, marginTop: "auto", paddingTop: 6 }}>
+                <Button variant="outline" size="lg" iconLeft={rtl ? "arrow-right" : "arrow-left"} onClick={back} disabled={busy}>
+                  {t.back}
+                </Button>
+                {current !== "kind" && (
+                  <div style={{ flex: 1 }}>
+                    <Button variant="primary" size="lg" fullWidth loading={busy} onClick={next}>
+                      {busy ? t.sending : current === "where" ? t.submit : t.next}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
           </Card>
         )}
