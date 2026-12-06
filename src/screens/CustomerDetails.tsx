@@ -22,20 +22,22 @@ import DraftInput from "./DraftInput";
 const ROLES = ["Orders", "Accounts", "Site"];
 
 const settleKey = (c: Customer) =>
-  c.billing === "account" ? (c.terms_days === 7 ? "account_7" : c.terms_days === 14 ? "account_14" : "account") : c.card_on_file ? "card_on_file" : "prepaid";
+  c.billing === "account" ? (c.terms_days === 7 ? "account_7" : c.terms_days === 14 ? "account_14" : "account") : c.card_on_file ? "card_on_file" : c.cod_default ? "cod" : "prepaid";
 
 const settlePatch = (key: string): Partial<Customer> => {
   switch (key) {
     case "account":
-      return { billing: "account", terms_days: 30, card_on_file: false };
+      return { billing: "account", terms_days: 30, card_on_file: false, cod_default: false };
     case "account_14":
-      return { billing: "account", terms_days: 14, card_on_file: false };
+      return { billing: "account", terms_days: 14, card_on_file: false, cod_default: false };
     case "account_7":
-      return { billing: "account", terms_days: 7, card_on_file: false };
+      return { billing: "account", terms_days: 7, card_on_file: false, cod_default: false };
     case "card_on_file":
-      return { billing: "prepaid", terms_days: null, card_on_file: true };
+      return { billing: "prepaid", terms_days: null, card_on_file: true, cod_default: false };
+    case "cod":
+      return { billing: "prepaid", terms_days: null, card_on_file: false, cod_default: true };
     default:
-      return { billing: "prepaid", terms_days: null, card_on_file: false };
+      return { billing: "prepaid", terms_days: null, card_on_file: false, cod_default: false };
   }
 };
 
@@ -63,6 +65,7 @@ export function CustomerDetails({ cust }: { cust: Customer }) {
             label="How they settle"
             options={[
               { value: "prepaid", label: "Prepaid" },
+              { value: "cod", label: "Cash on delivery (C.O.D)" },
               { value: "account", label: "Account (30 days)" },
               ...(cust.billing === "account" && cust.terms_days === 14 ? [{ value: "account_14", label: "Account (14 days)" }] : []),
               { value: "account_7", label: "7 day account" },

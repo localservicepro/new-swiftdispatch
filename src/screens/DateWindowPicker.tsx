@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useUi } from "../store/ui";
 import { businessClock, WINDOWS_30, WINDOWS_60 } from "../lib/domain";
-import { Button, Icon } from "../design-system/components.js";
+import { Button, Icon, Input } from "../design-system/components.js";
 
 /* The date and delivery-window picker, and the field that opens it.
 
@@ -50,6 +50,10 @@ export default function DateWindowPicker() {
   const picker = ui.picker;
   const now = businessClock();
   const [view, setView] = useState({ y: now.y, m: now.m - 1 });
+  /* Row 187: a box above the windows to type "10" or "1:30" into, rather
+     than scrolling twenty rows. Cleared each time the picker opens. */
+  const [wq, setWq] = useState("");
+  useEffect(() => setWq(""), [!picker]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Escape backs out without picking. It covers the whole window, so in a
      split-screen pane the backdrop you would otherwise have to click is the
@@ -159,27 +163,69 @@ export default function DateWindowPicker() {
             </Button>
           </div>
         ) : (
-          <div style={{ flex: 1, overflowY: "auto", padding: "6px 0" }}>
-            <SectionLabel>Priority</SectionLabel>
-            {[
-              { value: "Urgent", icon: "zap", color: "var(--feedback-danger)" },
-              { value: "ASAP", icon: "clock-fading", color: "var(--attention)" },
-              { value: "Any time", icon: "calendar-clock", color: "var(--text-muted)" },
-            ].map((p) => (
-              <div key={p.value} onClick={() => pick(p.value)} style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", background: picker.current === p.value ? "var(--surface-active)" : "transparent" }}>
-                <Icon name={p.icon} size={16} color={p.color} />
-                <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>{p.value}</span>
-              </div>
-            ))}
-            <SectionLabel>30-Minute Windows</SectionLabel>
-            {WINDOWS_30.map((w) => (
-              <WindowRow key={w} label={w} selected={picker.current === w} onClick={() => pick(w)} />
-            ))}
-            <SectionLabel>1-Hour Windows</SectionLabel>
-            {WINDOWS_60.map((w) => (
-              <WindowRow key={w} label={w} selected={picker.current === w} onClick={() => pick(w)} />
-            ))}
+          <WindowList current={picker.current} query={wq} onQuery={setWq} onPick={pick} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const PRIORITIES = [
+  { value: "Urgent", icon: "zap", color: "var(--feedback-danger)" },
+  { value: "ASAP", icon: "clock-fading", color: "var(--attention)" },
+  { value: "Any time", icon: "calendar-clock", color: "var(--text-muted)" },
+];
+
+/* "10" finds every window that starts or ends at ten; "1:30" finds the half
+   past ones; "asap" finds the priority. Enter takes the first thing shown. */
+const windowMatches = (label: string, q: string) => {
+  const needle = q.trim().toLowerCase().replace(/\s+/g, "");
+  if (!needle) return true;
+  const hay = label.toLowerCase().replace(/\s+/g, "");
+  return hay.includes(needle) || hay.replace(/^0/, "").includes(needle);
+};
+
+function WindowList({ current, query, onQuery, onPick }: { current?: string; query: string; onQuery: (v: string) => void; onPick: (v: string) => void }) {
+  const priorities = PRIORITIES.filter((p) => windowMatches(p.value, query));
+  const half = WINDOWS_30.filter((w) => windowMatches(w, query));
+  const hour = WINDOWS_60.filter((w) => windowMatches(w, query));
+  const first = priorities[0]?.value || half[0] || hour[0];
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <div style={{ flexShrink: 0, padding: "10px 12px 6px" }}>
+        <Input
+          size="sm"
+          icon="search"
+          autoFocus
+          placeholder="Search a time — 10, 1:30, asap"
+          value={query}
+          onChange={(e: any) => onQuery(e.target.value)}
+          onKeyDown={(e: any) => {
+            if (e.key === "Enter" && first) {
+              e.preventDefault();
+              onPick(first);
+            }
+          }}
+        />
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "0 0 6px" }}>
+        {priorities.length > 0 && <SectionLabel>Priority</SectionLabel>}
+        {priorities.map((p) => (
+          <div key={p.value} onClick={() => onPick(p.value)} style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", background: current === p.value ? "var(--surface-active)" : "transparent" }}>
+            <Icon name={p.icon} size={16} color={p.color} />
+            <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>{p.value}</span>
           </div>
+        ))}
+        {half.length > 0 && <SectionLabel>30-Minute Windows</SectionLabel>}
+        {half.map((w) => (
+          <WindowRow key={w} label={w} selected={current === w} onClick={() => onPick(w)} />
+        ))}
+        {hour.length > 0 && <SectionLabel>1-Hour Windows</SectionLabel>}
+        {hour.map((w) => (
+          <WindowRow key={w} label={w} selected={current === w} onClick={() => onPick(w)} />
+        ))}
+        {!priorities.length && !half.length && !hour.length && (
+          <div style={{ padding: "16px", fontSize: 12, color: "var(--text-muted)", textAlign: "center" }}>No window matches "{query.trim()}".</div>
         )}
       </div>
     </div>

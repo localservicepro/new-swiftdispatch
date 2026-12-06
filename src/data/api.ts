@@ -252,7 +252,7 @@ function markItemsOverridden(orderId: string) {
 }
 
 export interface CreateOrderInput {
-  mode: "standard" | "yardsale";
+  mode: "standard" | "yardsale" | "quote";
   customer: Customer | null;
   contactId: string | null;
   walkInName: string;
@@ -453,7 +453,7 @@ export async function createQuote(input: CreateOrderInput): Promise<Quote | null
   const priceFor = (l: CartLine) =>
     l.quotedPrice != null ? Number(l.quotedPrice) : unitPrice(s.products.find((p) => p.id === l.productId), s.specials, () => null);
 
-  const validDays = Math.max(1, Number(s.business?.quote_valid_days) || 14);
+  const validDays = Math.max(1, Number(s.business?.quote_valid_days) || 30);
   const until = new Date();
   until.setDate(until.getDate() + validDays);
   const id = uuid();
@@ -1146,6 +1146,8 @@ export interface NewCustomerInput {
   termsDays: number;
   /* The yard holds a card for them; a new order settles by it by default. */
   cardOnFile?: boolean;
+  /* They pay the driver cash at the door; a new order settles C.O.D. */
+  codDefault?: boolean;
   limit: number;
   street: string;
   suburbId: string | null;
@@ -1178,6 +1180,7 @@ export async function createCustomer(input: NewCustomerInput): Promise<Customer 
     terms_days: input.billing === "Account" ? input.termsDays : null,
     credit_limit: input.billing === "Account" ? input.limit : 0,
     card_on_file: !!input.cardOnFile,
+    cod_default: !!input.codDefault,
     billing_street: input.street || null,
     billing_suburb_id: input.suburbId,
   };

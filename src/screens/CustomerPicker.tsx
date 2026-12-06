@@ -30,8 +30,12 @@ export default function CustomerPicker({
   placeholder = "Search a business or person",
 }: {
   value: string | null;
-  onPick: (id: string) => void;
-  onAddNew?: () => void;
+  /* The contact is the one whose phone or name matched what was typed, when
+     one did — the yard goes by phone number, and the number belongs to a
+     person, not the business (row 211). */
+  onPick: (id: string, contactId?: string | null) => void;
+  /* Called with what was typed, so a new-customer form can start from it. */
+  onAddNew?: (typed: string) => void;
   placeholder?: string;
 }) {
   const { customers, suburbs } = useApp();
@@ -89,7 +93,10 @@ export default function CustomerPicker({
   useEffect(() => setCursor(0), [q]);
 
   const choose = (c: Customer) => {
-    onPick(c.id);
+    const digits = q.replace(/\D/g, "");
+    const byPhone = digits.length >= 4 ? c.contacts.find((x) => (x.phone || "").replace(/\D/g, "").includes(digits)) : undefined;
+    const byName = q && !byPhone ? c.contacts.find((x) => x.name.toLowerCase().includes(q)) : undefined;
+    onPick(c.id, (byPhone || byName)?.id || null);
     setQuery("");
     setOpen(false);
   };
@@ -132,7 +139,7 @@ export default function CustomerPicker({
         </div>
         {onAddNew && (
           <div
-            onClick={onAddNew}
+            onClick={() => onAddNew(query.trim())}
             title="Add a customer without leaving this order"
             style={{
               cursor: "pointer",
@@ -263,7 +270,7 @@ export default function CustomerPicker({
               </div>
               {onAddNew && (
                 <div
-                  onClick={onAddNew}
+                  onClick={() => onAddNew(query.trim())}
                   style={{
                     cursor: "pointer",
                     fontSize: 12,

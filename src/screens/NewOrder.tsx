@@ -3,6 +3,10 @@ import { blankDraft, useApp, type CartLine, type DeliveryDraft } from "../store/
 import { useUi } from "../store/ui";
 import { AUD, AUD0, blockedState, fuelOf, resolvedSuburbFee, customerBadgeType, defaultSettleMethod, productPopularity, rankProducts, pickableSuburbs, settleLabelOf, dmy, isoFromDmy, qtyText, suburbRate, unitFor, unitOf, unitPrice, WINDOWS_30, WINDOWS_60, productMatches, todayIso } from "../lib/domain";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from "../lib/types";
+
+/* Settlement methods that follow from who the customer is, never from a
+   choice made while taking an order. */
+const CUSTOMER_ONLY_METHODS = new Set<string>(["on_account", "account_7", "card_on_file"]);
 import type { OrderItem } from "../lib/types";
 import { addContact, createOrder, createQuote, recentSites } from "../data/api";
 import {
@@ -26,7 +30,9 @@ import { PickerField } from "./DateWindowPicker";
 import CustomerPicker from "./CustomerPicker";
 import MoneyField from "./MoneyField";
 import { useViewport } from "../lib/viewport";
-import NewCustomerModal from "./NewCustomerModal";
+import NewCustomerModal, { seedFromSearch, type NewCustomerSeed } from "./NewCustomerModal";
+import SuburbSearch from "./SuburbSearch";
+import NotesField from "./NotesField";
 
 /* Product cards drawn before "Show more". */
 const PRODUCT_PAGE = 36;
@@ -41,6 +47,9 @@ export default function NewOrder() {
 
   const { tight } = useViewport();
   const yard = ui.orderMode === "yardsale";
+  /* Quote mode: the same screen, Save quote where Create order would be. */
+  const quoting = ui.orderMode === "quote";
+  const quoteDays = Math.max(1, Number(app.business?.quote_valid_days) || 30);
   const drafts = ui.drafts;
   const cart = ui.cart;
   const isSplitDraft = !yard && drafts.length > 1;
@@ -54,6 +63,7 @@ export default function NewOrder() {
   const [contactAddOpen, setContactAddOpen] = useState(false);
   const [newContact, setNewContact] = useState({ name: "", phone: "" });
   const [newCustOpen, setNewCustOpen] = useState(false);
+  const [newCustSeed, setNewCustSeed] = useState<NewCustomerSeed>({});
   const [creating, setCreating] = useState(false);
   /* Stop credit no longer blocks the order outright, but it is not waved
      through either: somebody has to say, on this order, that they know. */
@@ -214,12 +224,15 @@ export default function NewOrder() {
 
   /* When a phone/name search lands on a business with a known contact, that
      contact auto-selects (§6). */
-  const pickCustomer = (cId: string, known?: typeof customers[number]) => {
+  const pickCustomer = (cId: string, contactId?: string | null, known?: typeof customers[number]) => {
     /* `known` is for a customer created a moment ago from the modal on this
        screen: the store has it, this render's closure does not yet. */
     const c = known || customers.find((x) => x.id === cId);
     if (!c) return;
-    const ordersContact = c.contacts.find((x) => x.roles.includes("Orders")) || c.contacts[0];
+    /* The person whose number or name was typed, else whoever places the
+       orders (row 211). */
+    const matched = contactId ? c.contacts.find((x) => x.id === contactId) : undefined;
+    const ordersContact = matched || c.contacts.find((x) => x.roles.includes("Orders")) || c.contacts[0];
     ui.set({
       customerId: c.id,
       orderContact: ordersContact?.id || null,
@@ -401,10 +414,10 @@ export default function NewOrder() {
     const quote = await createQuote({ ...orderInput(), orderNotes: ui.orderNotesDraft });
     setCreating(false);
     if (quote) {
-      app.toast({ tone: "success", title: `${quote.quote_number} saved`, description: `Under ${effectiveCustomer.name} › Quotes, valid until ${dmy(quote.valid_until)}.` });
+      app.toast({ tone: "success", title: `${quote.quote_number} saved`, description: `For ${effectiveCustomer.name}, valid until ${dmy(quote.valid_until)}.` });
       clearOrder();
-      /* Where it went: the customer's record, open on the quote. */
-      ui.set({ nav: "customers", custId: effectiveCustomer.id, custTab: "quotes" });
+      /* Where it went: the Quotes screen, open on the quote. */
+      ui.set({ nav: "quotes", quoteId: quote.id });
     }
   };
 
@@ -447,7 +460,7 @@ export default function NewOrder() {
     const tag = (e.target as HTMLElement).tagName;
     if (tag === "TEXTAREA") return;
     if (ui.orderStep === 1 && lines.length) ui.set({ orderStep: 2 });
-    else if (ui.orderStep === 2 && (e.ctrlKey || yard)) void doCreate();
+    else if (ui.orderStep === 2 && (e.ctrlKey || yard)) void (quoting ? doSaveQuote() : doCreate());
   };
 
   const contactOptions = (effectiveCustomer?.contacts || []).map((ct) => ({
@@ -456,7 +469,6 @@ export default function NewOrder() {
   }));
   const customerIsBusiness = effectiveCustomer ? effectiveCustomer.entity !== "Individual" : false;
 
-  const suburbOptions = pickableSuburbs(suburbs).map((s) => ({ value: s.id, label: s.name }));
   const truckOptions = trucks.map((t) => ({ value: t.id, label: `${t.rego} — ${t.type}` }));
 
   /* One adjustment, edited from either step: direction (discount or surcharge),
@@ -548,7 +560,10 @@ export default function NewOrder() {
             <CustomerPicker
               value={effectiveCustomer?.id || null}
               onPick={pickCustomer}
-              onAddNew={() => setNewCustOpen(true)}
+              onAddNew={(typed) => {
+                setNewCustSeed(seedFromSearch(typed));
+                setNewCustOpen(true);
+              }}
             />
             {effectiveCustomer && (
               <div
@@ -694,6 +709,7 @@ export default function NewOrder() {
           items={[
             { id: "standard", label: "Standard", icon: "truck" },
             { id: "yardsale", label: "Yard sale", icon: "zap" },
+            { id: "quote", label: "Quote", icon: "file-text" },
           ]}
           activeId={ui.orderMode}
           /* Switching between a counter sale and a delivery keeps the goods and
@@ -708,7 +724,7 @@ export default function NewOrder() {
             })
           }
           variant="segmented"
-          style={{ width: 290, flexShrink: 0 }}
+          style={{ width: 400, flexShrink: 0 }}
         />
         <StepProgress
           steps={["Items", yard ? "Payment" : "Delivery & payment"]}
@@ -738,7 +754,7 @@ export default function NewOrder() {
       {ui.savedDraft && lines.length === 0 && ui.orderStep === 1 && (
         <Alert
           tone="info"
-          title={"You have an order saved from earlier" + (ui.savedDraft.orderMode === "yardsale" ? " — yard sale" : "")}
+          title={"You have an order saved from earlier" + (ui.savedDraft.orderMode === "yardsale" ? " — yard sale" : ui.savedDraft.orderMode === "quote" ? " — quote" : "")}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span style={{ flex: 1, minWidth: 180 }}>Saved {ui.savedDraft.savedAt}.</span>
@@ -1320,16 +1336,13 @@ export default function NewOrder() {
                                   }}
                                 />
                                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 6 }}>
-                                  <Select
-                                    size="sm"
-                                    label="Suburb"
-                                    options={suburbOptions}
-                                    value={d.suburbId || ""}
-                                    onChange={(e: any) => {
-                                      const r = suburbRate(e.target.value, suburbs);
-                                      patchDraft(d.letter, { suburbId: e.target.value || null, fee: r.fee, feeSource: "suburb" });
+                                  <SuburbSearch
+                                    value={d.suburbId}
+                                    suburbs={suburbs}
+                                    onChange={(id) => {
+                                      const r = suburbRate(id, suburbs);
+                                      patchDraft(d.letter, { suburbId: id, fee: id ? r.fee : 0, feeSource: "suburb" });
                                     }}
-                                    allowUnset
                                   />
                                   <MoneyField
                                     label="Fee"
@@ -1495,10 +1508,14 @@ export default function NewOrder() {
                 <Card title="Order details" padding="default">
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {/* Account, 7 day account and Card on file come from the
+                          customer record and are not offered here (row 233):
+                          an account is approved on the customer, not chosen
+                          on an order. One already filled in stays visible. */}
                       <Select
                         size="sm"
                         label="Settlement method"
-                        options={PAYMENT_METHODS}
+                        options={PAYMENT_METHODS.filter((m) => !CUSTOMER_ONLY_METHODS.has(m.value) || m.value === ui.settleMethod)}
                         value={ui.settleMethod || ""}
                         onChange={(e: any) => ui.set({ settleMethod: e.target.value || null, settleMethodAuto: false })}
                         allowUnset
@@ -1507,23 +1524,25 @@ export default function NewOrder() {
                       <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
                         {ui.settleMethodAuto
                           ? "Filled in from the customer record — change it here if this order settles differently."
-                          : "How this order settles. Account and card-on-file customers have it filled in for them."}
+                          : "How this order settles. Account, 7 day account and card on file are set on the customer, not here."}
                       </div>
                     </div>
                     {adjustmentFields}
                     <Input size="sm" label="PO number" value={ui.poNumber} onChange={(e: any) => ui.set({ poNumber: e.target.value })} placeholder="Customer's PO reference" />
-                    <Textarea
+                    <NotesField
                       size="sm"
+                      field="order_notes"
                       label="Order notes"
                       value={ui.orderNotesDraft}
-                      onChange={(v: any) => ui.set({ orderNotesDraft: typeof v === "string" ? v : v.target.value })}
+                      onChange={(v) => ui.set({ orderNotesDraft: v })}
                       placeholder="Commercial notes — statements, PO references"
                     />
-                    <Textarea
+                    <NotesField
                       size="sm"
+                      field="delivery_notes"
                       label="Delivery notes for the driver"
                       value={ui.deliveryNotesDraft}
-                      onChange={(v: any) => ui.set({ deliveryNotesDraft: typeof v === "string" ? v : v.target.value })}
+                      onChange={(v) => ui.set({ deliveryNotesDraft: v })}
                       placeholder="Gate codes, drop points — reaches the driver"
                     />
                   </div>
@@ -1542,7 +1561,7 @@ export default function NewOrder() {
                   </Alert>
                 )}
 
-                {quickBlock.blocked && (
+                {quickBlock.blocked && !quoting && (
                   <Alert
                     tone={creditOverride ? "warning" : "danger"}
                     title={creditOverride ? "Going out over stop credit" : "This customer is on stop credit"}
@@ -1556,16 +1575,30 @@ export default function NewOrder() {
               </div>
 
               <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: "1px solid var(--border-subtle)" }}>
-                <Button variant="primary" size="lg" iconLeft="check" fullWidth disabled={createDisabled} onClick={() => void doCreate()}>
-                  {creditHeld
-                    ? "Ordering on hold"
-                    : yard
-                      ? "Take payment"
-                      : isSplitDraft
-                        ? `Create ${drafts.length} split orders`
-                        : "Create order"}
-                </Button>
-                {!yard && (
+                {quoting ? (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    iconLeft="file-text"
+                    fullWidth
+                    disabled={quoteDisabled}
+                    title={!effectiveCustomer ? "Pick a customer to save the quote against" : undefined}
+                    onClick={() => void doSaveQuote()}
+                  >
+                    Save quote
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="lg" iconLeft="check" fullWidth disabled={createDisabled} onClick={() => void doCreate()}>
+                    {creditHeld
+                      ? "Ordering on hold"
+                      : yard
+                        ? "Take payment"
+                        : isSplitDraft
+                          ? `Create ${drafts.length} split orders`
+                          : "Create order"}
+                  </Button>
+                )}
+                {!yard && !quoting && (
                   <Button
                     variant="outline"
                     size="md"
@@ -1582,7 +1615,9 @@ export default function NewOrder() {
                   Back
                 </Button>
                 <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
-                  {yard
+                  {quoting
+                    ? `Saves it under the customer as a QTE number, valid for ${quoteDays} days. Nothing is booked or charged until it is used for an order.`
+                    : yard
                     ? "Enter takes the payment and prints the docket."
                     : isSplitDraft
                       ? "Creates a master plus one order per delivery. Address, fee and schedule are set here per delivery and stay editable on the master afterwards."
@@ -1597,9 +1632,10 @@ export default function NewOrder() {
 
       {newCustOpen && (
         <NewCustomerModal
+          seed={newCustSeed}
           onClose={() => setNewCustOpen(false)}
           onCreated={(c) => {
-            pickCustomer(c.id, c);
+            pickCustomer(c.id, null, c);
             if (yard) ui.set({ yardCustomer: true });
           }}
         />

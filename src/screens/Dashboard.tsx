@@ -96,9 +96,15 @@ export default function Dashboard() {
     }));
   const untrackedMoved = movement.filter((r) => !r.p.track_stock).length;
 
-  /* Today's run — deliveries in time order. */
+  /* Today's run — deliveries in time order. Tomorrow's is the same list for
+     the next day, so the yard can see what is coming while it closes up. An
+     undated or overdue delivery counts as today's: it is still to go out. */
+  const [runDay, setRunDay] = useState<"today" | "tomorrow">("today");
+  const todayIso_ = todayIso();
+  const tomorrowIso = addDays(todayIso_, 1);
   const runRows = live
     .filter((o) => o.method === "delivery" && !["delivered", "cancelled"].includes(o.status))
+    .filter((o) => (runDay === "today" ? !o.delivery_date || o.delivery_date <= todayIso_ : o.delivery_date === tomorrowIso))
     .sort((a, b) => deliverySortKey(a) - deliverySortKey(b))
     .slice(0, 8)
     .map((o) => ({
@@ -296,7 +302,24 @@ export default function Dashboard() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))", gap: 12, alignItems: "start" }}>
-        <Card title="Today's run" subtitle="Every open delivery, in time order" padding="none" style={{ minWidth: 0 }}>
+        <Card
+          title={runDay === "today" ? "Today's run" : "Tomorrow's run"}
+          subtitle={runDay === "today" ? "Every open delivery, in time order" : "What is booked for tomorrow, in time order"}
+          padding="none"
+          style={{ minWidth: 0 }}
+          actions={
+            <Tabs
+              items={[
+                { id: "today", label: "Today" },
+                { id: "tomorrow", label: "Tomorrow" },
+              ]}
+              activeId={runDay}
+              onSelect={(id: string) => setRunDay(id as "today" | "tomorrow")}
+              variant="segmented"
+              style={{ width: 180 }}
+            />
+          }
+        >
           <div style={{ overflowX: "auto" }}>
             <DataTable
               columns={[
@@ -312,7 +335,7 @@ export default function Dashboard() {
               onRowClick={(row: any) =>
                 ui.openOrderDrawer(row._order.kind === "split" ? null : row._order.id, row._order.kind === "split" ? row._order.parent_order_id : null)
               }
-              emptyMessage="No open deliveries"
+              emptyMessage={runDay === "today" ? "No open deliveries" : "Nothing booked for tomorrow yet"}
             />
           </div>
         </Card>

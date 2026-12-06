@@ -112,6 +112,11 @@ export function quoteSheet(input: QuoteSheetInput): string {
     `<tr><th>${esc(label)}</th><td colspan="3">${strong ? `<strong>${esc(value)}</strong>` : esc(value)}</td></tr>`;
 
   const number = q.quote_number + (q.revision > 1 ? ` (revision ${q.revision})` : "");
+  /* "Valid for 30 days" is what the yard asked to see (row 183), worked out
+     from the dates on the quote itself so an older quote prints the terms it
+     was written under. */
+  const writtenIso = localIso(new Date(q.created_at));
+  const validDays = Math.round((Date.parse(q.valid_until + "T00:00:00Z") - Date.parse(writtenIso + "T00:00:00Z")) / 86400000);
 
   return `<section class="sheet">
     <header>
@@ -133,7 +138,7 @@ export function quoteSheet(input: QuoteSheetInput): string {
         <th class="right">Date:</th>
         <td>${esc(dmy(localIso(new Date(q.created_at))))}</td>
       </tr>
-      ${meta("Valid until:", dmy(q.valid_until), true)}
+      ${meta("Valid until:", `${dmy(q.valid_until)} — valid for ${validDays} days`, true)}
       ${contact?.name ? meta("Contact Name:", contact.name) : ""}
       ${contact?.phone ? meta("Contact Phone:", contact.phone, true) : ""}
       ${meta("Business Name:", customer?.name || "")}
@@ -177,7 +182,7 @@ export function quoteSheet(input: QuoteSheetInput): string {
     </div>
 
     <footer>
-      <p class="fine">${esc(business?.quote_terms || "Prices are valid until the date shown.")}</p>
+      <p class="fine">Valid for ${validDays} days from the date of this quotation. ${esc(business?.quote_terms || "")}</p>
       <p class="fine">This is a quotation, not a tax invoice. No goods are reserved and no delivery is booked until the quote is taken as an order.</p>
     </footer>
   </section>`;

@@ -352,6 +352,24 @@ export default function Products() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 12, alignItems: "start" }}>
           <Card title="Categories" subtitle="What the order builder groups products by" padding="default">
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {/* Adding sits at the top (row 199): the list below it is long. */}
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 8, paddingBottom: 4 }}>
+                <div style={{ flex: 1 }}>
+                  <Input size="sm" label="New category" value={newCatName} onChange={(e: any) => setNewCatName(e.target.value)} placeholder="e.g. Pavers" />
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  iconLeft="plus"
+                  disabled={!newCatName.trim() || categories.some((c) => c.name === newCatName.trim())}
+                  onClick={() => {
+                    void addCategory(newCatName.trim());
+                    setNewCatName("");
+                  }}
+                >
+                  Add
+                </Button>
+              </div>
               <Input size="sm" value={catQuery} onChange={(e: any) => setCatQuery(e.target.value)} placeholder={`Search ${categories.length} categories`} />
               {categories.filter((c) => !catQuery.trim() || c.name.toLowerCase().includes(catQuery.trim().toLowerCase())).map((c) => {
                 const count = products.filter((p) => p.category_id === c.id).length;
@@ -375,23 +393,6 @@ export default function Products() {
                   </div>
                 );
               })}
-              <div style={{ display: "flex", alignItems: "flex-end", gap: 8, paddingTop: 4 }}>
-                <div style={{ flex: 1 }}>
-                  <Input size="sm" label="New category" value={newCatName} onChange={(e: any) => setNewCatName(e.target.value)} placeholder="e.g. Pavers" />
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  iconLeft="plus"
-                  disabled={!newCatName.trim() || categories.some((c) => c.name === newCatName.trim())}
-                  onClick={() => {
-                    void addCategory(newCatName.trim());
-                    setNewCatName("");
-                  }}
-                >
-                  Add
-                </Button>
-              </div>
               <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
                 Renaming a category moves every product in it. A category holding products cannot be deleted — move them
                 first.

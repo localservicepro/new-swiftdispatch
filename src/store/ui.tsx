@@ -22,10 +22,15 @@ export interface PickerState {
   onPick: (v: string) => void;
 }
 
+/* Standard is a delivery or pickup, yard sale is rung up at the counter, and
+   a quote is the same screen with Save quote where Create order would be:
+   nothing booked, nothing charged, a QTE number instead of an ORD one. */
+export type OrderMode = "standard" | "yardsale" | "quote";
+
 export interface SavedDraft {
   cart: CartLine[];
   customerId: string | null;
-  orderMode: "standard" | "yardsale";
+  orderMode: OrderMode;
   orderStep: number;
   drafts: DeliveryDraft[];
   yardCustomer: boolean;
@@ -39,7 +44,7 @@ interface UiState {
   pendingNav: string | null;
 
   // new order flow
-  orderMode: "standard" | "yardsale";
+  orderMode: OrderMode;
   orderStep: number;
   cart: CartLine[];
   drafts: DeliveryDraft[];
@@ -77,11 +82,16 @@ interface UiState {
   assignFor: string | null;
   custId: string | null;
   custTab: string;
+  /* A quote to open on arrival at the Quotes screen or a customer's Quotes
+     tab — set by whatever just saved it, read once. */
+  quoteId: string | null;
   lastOpenedOrder: string | null;
 
   set: (patch: Partial<UiState>) => void;
   navigateTo: (id: string) => void;
   startOrder: (customerId?: string | null) => void;
+  /* New order in quote mode: the same screen, saving a quote at the end. */
+  startQuote: (customerId?: string | null) => void;
   /* Puts a saved quote back on the New order screen — customer, lines at
      the quoted prices, deliveries, settlement, notes — ready to be created
      through the same checks as any order. */
@@ -96,14 +106,14 @@ interface UiState {
 
 /* The screen survives a reload. The yard refreshes often — until live updates
    landed it was the only way to see a colleague's change — and every refresh
-   dropped them on the dashboard. The new-order screen is the exception: its
-   cart is not in this store, so coming back to an empty order form helps nobody;
-   Orders is where a saved draft is offered from. */
-const SCREENS = ["dashboard", "board", "neworder", "orders", "customers", "payments", "products", "fleet", "team", "suburbs", "reports", "settings", "docs"];
+   dropped them on the dashboard. New order included (row 223): the people who
+   take most of the orders idle there waiting for the next customer, and being
+   bounced to Orders on every refresh was one more thing in the way. An order
+   that was in progress is put aside on the way out and offered back. */
+const SCREENS = ["dashboard", "board", "neworder", "quotes", "orders", "customers", "payments", "products", "fleet", "team", "suburbs", "reports", "settings", "docs"];
 const readNav = (): string => {
   try {
     const v = localStorage.getItem("sdp_nav") || "";
-    if (v === "neworder") return "orders";
     return SCREENS.includes(v) ? v : "dashboard";
   } catch {
     return "dashboard";
@@ -117,7 +127,7 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
     nav: readNav(),
     collapsed: false,
     pendingNav: null as string | null,
-    orderMode: "standard" as "standard" | "yardsale",
+    orderMode: "standard" as OrderMode,
     orderStep: 1,
     cart: [] as CartLine[],
     drafts: [blankDraft("A")],
@@ -149,8 +159,37 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
     assignFor: null as string | null,
     custId: null as string | null,
     custTab: "overview",
+    quoteId: null as string | null,
     lastOpenedOrder: null as string | null,
   }));
+  const stateRef = React.useRef(state);
+  stateRef.current = state;
+
+  /* A refresh with goods in the cart keeps them: the order is written down as
+     "saved from earlier" on the way out, the same prompt Save for later
+     leaves, so there is nothing new to learn. */
+  useEffect(() => {
+    const onUnload = () => {
+      const s = stateRef.current;
+      const unsaved = s.cart.length > 0 || (s.orderMode === "yardsale" && s.yardCustomer);
+      if (!unsaved) return;
+      const snapshot: SavedDraft = {
+        cart: s.cart,
+        customerId: s.customerId,
+        orderMode: s.orderMode,
+        orderStep: s.orderStep,
+        drafts: s.drafts,
+        yardCustomer: s.yardCustomer,
+        fromQuoteId: s.fromQuoteId,
+        savedAt: new Date().toLocaleString("en-AU", { hour: "numeric", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: BUSINESS_TZ }),
+      };
+      try {
+        localStorage.setItem("sdp_saved_order", JSON.stringify(snapshot));
+      } catch {}
+    };
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, []);
 
   useEffect(() => {
     try {
@@ -186,6 +225,21 @@ export function UiProvider({ children }: { children: React.ReactNode }) {
           orderMode: "standard",
           drawerOpen: false,
           custId: null,
+          customerId: customerId ?? null,
+          orderContact: null,
+          settleMethod: customerId ? s.settleMethod : null,
+          settleMethodAuto: customerId ? s.settleMethodAuto : false,
+          fromQuoteId: null,
+        })),
+      startQuote: (customerId) =>
+        setState((s) => ({
+          ...s,
+          nav: "neworder",
+          orderStep: 1,
+          orderMode: "quote",
+          drawerOpen: false,
+          custId: null,
+          yardCustomer: false,
           customerId: customerId ?? null,
           orderContact: null,
           settleMethod: customerId ? s.settleMethod : null,

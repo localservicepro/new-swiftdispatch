@@ -54,6 +54,7 @@ import {
   Textarea,
 } from "../design-system/components.js";
 import AddressSearch from "./AddressSearch";
+import SuburbSearch from "./SuburbSearch";
 import MyobPushButton from "./MyobPushButton";
 import ProductSearchAdd from "./ProductSearchAdd";
 import { PickerField } from "./DateWindowPicker";
@@ -102,7 +103,6 @@ export default function OrderDrawer() {
   const suburbName = (id: string | null) => suburbs.find((s) => s.id === id)?.name || "";
   const truckOptions = trucks.map((t) => ({ value: t.id, label: t.rego + " — " + t.type }));
   const driverOptions = team.filter((t) => t.role === "driver").map((t) => ({ value: t.id, label: t.name }));
-  const suburbOptions = pickableSuburbs(suburbs).map((s) => ({ value: s.id, label: s.name }));
   const { products } = useApp();
 
   const editTarget = sel || (isMaster ? master : null);
@@ -431,14 +431,12 @@ export default function OrderDrawer() {
                           />
 
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, alignItems: "end" }}>
-                            <Select
-                              size="sm"
-                              label="Suburb"
-                              options={suburbOptions}
-                              value={s.suburb_id || ""}
-                              onChange={(e: any) => {
-                                const r = resolvedSuburbFee(e.target.value, suburbs, paySettings);
-                                patchSplit(s.id, { suburb_id: e.target.value || null, delivery_fee: r.total, fee_source: "suburb" }, "address");
+                            <SuburbSearch
+                              value={s.suburb_id}
+                              suburbs={suburbs}
+                              onChange={(id) => {
+                                const r = resolvedSuburbFee(id, suburbs, paySettings);
+                                patchSplit(s.id, { suburb_id: id, delivery_fee: id ? r.total : 0, fee_source: "suburb" }, "address");
                               }}
                             />
                             <MoneyField
@@ -812,16 +810,13 @@ export default function OrderDrawer() {
                             }}
                           />
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
-                            <Select
-                              size="sm"
-                              label="Suburb"
-                              options={suburbOptions}
-                              value={editTarget.suburb_id || ""}
-                              onChange={(e: any) => {
-                                const r = resolvedSuburbFee(e.target.value, suburbs, paySettings);
-                                patchOrder(editTarget.id, { suburb_id: e.target.value || null, delivery_fee: r.total, fee_source: "suburb" });
+                            <SuburbSearch
+                              value={editTarget.suburb_id}
+                              suburbs={suburbs}
+                              onChange={(id) => {
+                                const r = resolvedSuburbFee(id, suburbs, paySettings);
+                                patchOrder(editTarget.id, { suburb_id: id, delivery_fee: id ? r.total : 0, fee_source: "suburb" });
                               }}
-                              allowUnset
                             />
                             <MoneyField
                               label="Delivery fee"

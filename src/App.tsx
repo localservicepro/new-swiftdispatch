@@ -6,6 +6,7 @@ import Login from "./screens/Login";
 import Dashboard from "./screens/Dashboard";
 import Board from "./screens/Board";
 import NewOrder from "./screens/NewOrder";
+import Quotes from "./screens/Quotes";
 import Orders from "./screens/Orders";
 import Customers from "./screens/Customers";
 import Payments from "./screens/Payments";
@@ -26,6 +27,7 @@ import { useViewport } from "./lib/viewport";
 const SCREEN_META: Record<string, [string, string]> = {
   board: ["Dispatch board", "Six stages · sorted by delivery time, oldest booking first"],
   neworder: ["New order", "Items first, then delivery and payment"],
+  quotes: ["Quotes", "Every quote written up, newest first — nothing here is booked or billed"],
   orders: ["Orders", "Click a row to open it beside the list"],
   dashboard: ["Dashboard", "Live operations overview"],
   customers: ["Customers", "Individuals, sole traders and company accounts"],
@@ -95,6 +97,7 @@ function Shell() {
     { id: "suburbs", label: "Suburbs", icon: "map-pin" },
     { section: "Sell" },
     { id: "neworder", label: "New order", icon: "plus" },
+    { id: "quotes", label: "Quotes", icon: "file-text" },
     { id: "customers", label: "Customers", icon: "users" },
     { id: "products", label: "Products", icon: "package" },
     { section: "Money" },
@@ -302,6 +305,7 @@ function Shell() {
           {nav === "dashboard" && <Dashboard />}
           {nav === "board" && <Board />}
           {nav === "neworder" && <NewOrder />}
+          {nav === "quotes" && <Quotes />}
           {nav === "orders" && <Orders />}
           {nav === "customers" && <Customers />}
           {nav === "payments" && <Payments />}

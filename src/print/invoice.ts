@@ -4,7 +4,7 @@
    their own PDFs: 180mm of content on A4, the palm at the top left, a 2pt rule
    under the letterhead, the meta block on a 180px label column, the goods table
    with Qty centred and Unit/Price right-aligned, the totals stack starting at
-   431px, and the driver disclaimer with the signature line pinned to the foot of
+   431px, and the driver disclaimer pinned to the foot of
    the page. Customers recognise this layout, so it is reproduced rather than
    reinterpreted.
 
@@ -244,18 +244,18 @@ export function invoiceSheet(input: InvoiceInput): string {
     <footer>
       <p class="fine">Delivery times are indicative only. The driver's responsibility ceases at the kerbside. Should the driver be directed</p>
       <p class="fine">to enter the property, the purchaser assumes all risk for any damage to property or personal injury.</p>
-      <p class="sign"><span>Name ____________</span><span>Signature ____________</span></p>
     </footer>
   </section>`;
 }
 
 const STYLE = `
-  @page { size: A4; margin: 15mm; }
+  /* No page margin: the browser prints its own date, title and URL into the
+     margin, and the yard asked for the link at the foot of the invoice to go
+     (row 221). The sheet carries the 15mm itself instead. */
+  @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; }
   body {
-    /* 100%, not a fixed 681px: A4 less 15mm margins is 680.3px, and a body one
-       pixel wider makes Chrome shrink the whole sheet to fit. */
     width: 100%;
     font: 12px/1.35 Arial, Helvetica, sans-serif;
     color: #000;
@@ -265,7 +265,7 @@ const STYLE = `
   /* break-after on every sheet but the last, rather than break-before on every
      sheet but the first: the same pagination, and the form print engines
      handle most consistently. */
-  .sheet { break-inside: auto; }
+  .sheet { break-inside: auto; padding: 15mm; }
   .sheet:not(:last-child) { break-after: page; page-break-after: always; }
   hr { border: 0; margin: 0; }
   hr.heavy { border-top: 2px solid #000; }
@@ -303,8 +303,9 @@ const STYLE = `
   }
 
   /* The notes block is given the height it occupies on their invoice so the
-     rule and the signature line land where the office expects them, even on a
-     docket with nothing written in either column. */
+     rule lands where the office expects it, even on a docket with nothing
+     written in either column. The name and signature line that used to sit
+     under it is gone (row 222): the foot of an invoice is a statement. */
   .notes { display: flex; gap: 24px; margin-top: 42px; min-height: 100px; }
   .notes section { flex: 1 1 0; min-width: 0; }
   .notes h2 { margin: 0 0 8px; font-size: 13px; }
@@ -312,5 +313,4 @@ const STYLE = `
 
   footer { padding-top: 26px; border-top: 1px solid #000; }
   footer .fine { margin: 0; font-size: 10px; line-height: 1.4; text-align: center; }
-  footer .sign { display: flex; justify-content: center; gap: 60px; margin: 30px 0 0; font-size: 11px; }
 `;

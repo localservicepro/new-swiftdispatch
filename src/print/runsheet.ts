@@ -166,7 +166,9 @@ function sheet(
 }
 
 const STYLE = `
-  @page { size: A4; margin: 15mm; }
+  /* No page margin, so the browser prints no date or URL header and footer;
+     each sheet carries the 15mm itself. */
+  @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; }
   body {
@@ -176,7 +178,7 @@ const STYLE = `
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .sheet { break-inside: auto; }
+  .sheet { break-inside: auto; padding: 15mm; }
   .sheet:not(:last-child) { break-after: page; page-break-after: always; }
   hr { border: 0; margin: 0; }
   hr.heavy { border-top: 2px solid #000; }

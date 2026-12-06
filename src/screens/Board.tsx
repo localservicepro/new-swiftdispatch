@@ -37,7 +37,7 @@ import { useViewport } from "../lib/viewport";
    always the real ones — this only bounds how much of a lane becomes DOM. */
 const LANE_PAGE = 100;
 
-const PERIODS = ["Today", "This week", "This month", "All time", "Custom range"] as const;
+const PERIODS = ["Today", "Tomorrow", "This week", "This month", "All time", "Custom range"] as const;
 type Period = (typeof PERIODS)[number];
 const SORTS = ["Delivery time — oldest first", "Placed — newest first", "Value — highest first"] as const;
 type SortBy = (typeof SORTS)[number];
@@ -51,10 +51,11 @@ const inPeriodFactory = (period: Period, range: { from: string; to: string }) =>
   }
   const today = todayIso();
   let startIso = today;
+  if (period === "Tomorrow") startIso = addDays(today, 1);
   if (period === "This week") startIso = addDays(today, -businessClock().dow);
   if (period === "This month") startIso = monthStart(today);
   let endIso = startIso;
-  if (period === "Today") endIso = addDays(startIso, 1);
+  if (period === "Today" || period === "Tomorrow") endIso = addDays(startIso, 1);
   if (period === "This week") endIso = addDays(startIso, 7);
   if (period === "This month") endIso = addMonths(startIso, 1);
   const from = businessMidnight(startIso);

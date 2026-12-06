@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useApp } from "../store/store";
-import { AUD, pickableSuburbs, suburbRate } from "../lib/domain";
+import { AUD, suburbRate } from "../lib/domain";
 import AddressSearch from "./AddressSearch";
+import SuburbSearch from "./SuburbSearch";
 import { createCustomer } from "../data/api";
 import type { Customer } from "../lib/types";
 import { Button, Input, Select, Tabs } from "../design-system/components.js";
@@ -13,17 +14,29 @@ import { Button, Input, Select, Tabs } from "../design-system/components.js";
    back — and most orders at this yard are for someone not yet on file. It is
    the same form either way; it just needed to be openable from both places. */
 
-export default function NewCustomerModal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Customer) => void }) {
+/* What was typed into the customer search before "Add them as a new
+   customer" was pressed: a phone number lands in the phone field, anything
+   else in the name (row 190). */
+export type NewCustomerSeed = { name?: string; phone?: string };
+export const seedFromSearch = (typed: string): NewCustomerSeed => {
+  const t = typed.trim();
+  if (!t) return {};
+  return /^[\d\s()+-]{6,}$/.test(t) ? { phone: t } : { name: t };
+};
+
+export default function NewCustomerModal({ onClose, onCreated, seed }: { onClose: () => void; onCreated: (c: Customer) => void; seed?: NewCustomerSeed }) {
   const app = useApp();
   const [n2, setN2] = useState({
     kind: "Company" as Customer["entity"],
-    name: "",
+    name: seed?.name || "",
     abn: "",
     contact: "",
-    phone: "",
+    phone: seed?.phone || "",
     email: "",
     tier: "Trade" as Customer["tier"],
-    billing: "Account" as "Prepaid" | "Account" | "7 Day Account" | "Card On File",
+    /* Prepaid for everyone until someone says otherwise (row 191): an
+       account is approved, not defaulted into. */
+    billing: "Prepaid" as "Prepaid" | "C.O.D" | "Account" | "7 Day Account" | "Card On File",
     terms: "30",
     limit: "10000",
     street: "",
@@ -32,9 +45,18 @@ export default function NewCustomerModal({ onClose, onCreated }: { onClose: () =
   const patch = (p: Partial<typeof n2>) => setN2((s) => ({ ...s, ...p }));
   const suburbName = (id: string) => app.suburbs.find((s) => s.id === id)?.name || "";
 
+  /* Escape closes; a click on the backdrop does not (row 192). The card is
+     narrow and a stray click beside it threw away a half-filled form. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div
-      onClick={onClose}
       style={{ position: "fixed", inset: 0, zIndex: 26, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 24, overflowY: "auto", background: "var(--om-scrim)", backdropFilter: "blur(10px) saturate(140%)" }}
     >
       <div onClick={(e) => e.stopPropagation()} style={{ width: "min(560px,100%)", borderRadius: 16, background: "var(--surface-card)", border: "1px solid var(--border-default)", boxShadow: "var(--om-overlay-shadow)", overflow: "hidden" }}>
@@ -74,8 +96,13 @@ export default function NewCustomerModal({ onClose, onCreated }: { onClose: () =
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
             <Select size="sm" label="What they pay" options={["Retail", "Trade"]} value={n2.tier} onChange={(e: any) => patch({ tier: e.target.value })} />
-            <Select size="sm" label="How they settle" options={["Prepaid", "Account", "7 Day Account", "Card On File"]} value={n2.billing} onChange={(e: any) => patch({ billing: e.target.value })} />
+            <Select size="sm" label="How they settle" options={["Prepaid", "C.O.D", "Account", "7 Day Account", "Card On File"]} value={n2.billing} onChange={(e: any) => patch({ billing: e.target.value })} />
           </div>
+          {n2.billing === "C.O.D" && (
+            <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+              They pay the driver in cash at the door. New orders will settle cash on delivery unless changed.
+            </div>
+          )}
           {n2.billing === "Card On File" && (
             <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
               You hold a card for them and charge it after delivery. New orders will settle by card on file unless changed.
@@ -114,14 +141,7 @@ export default function NewCustomerModal({ onClose, onCreated }: { onClose: () =
                 onStreet={(v) => patch({ street: v })}
                 onResolved={({ street, suburb }) => patch({ street, suburbId: suburb?.id || "" })}
               />
-              <Select
-                size="sm"
-                label="Suburb"
-                options={pickableSuburbs(app.suburbs).map((s) => ({ value: s.id, label: s.name }))}
-                value={n2.suburbId}
-                onChange={(e: any) => patch({ suburbId: e.target.value })}
-                allowUnset
-              />
+              <SuburbSearch value={n2.suburbId} suburbs={app.suburbs} onChange={(id) => patch({ suburbId: id || "" })} />
             </div>
             <div style={{ fontSize: 11, color: "var(--text-faint)" }}>
               {n2.suburbId
@@ -152,6 +172,7 @@ export default function NewCustomerModal({ onClose, onCreated }: { onClose: () =
                 billing: n2.billing === "Account" || n2.billing === "7 Day Account" ? "Account" : "Prepaid",
                 termsDays: n2.billing === "7 Day Account" ? 7 : Number(n2.terms),
                 cardOnFile: n2.billing === "Card On File",
+                codDefault: n2.billing === "C.O.D",
                 limit: Number(n2.limit) || 0,
                 street: n2.street.trim(),
                 suburbId: n2.suburbId || null,

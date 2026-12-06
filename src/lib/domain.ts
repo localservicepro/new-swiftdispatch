@@ -380,6 +380,7 @@ export const defaultSettleMethod = (c: Customer | null | undefined): PaymentMeth
   if (!c) return null;
   if (c.billing === "account") return c.terms_days === 7 ? "account_7" : "on_account";
   if (c.card_on_file) return "card_on_file";
+  if (c.cod_default) return "cod";
   return null;
 };
 
@@ -389,6 +390,7 @@ export const settleLabelOf = (c: Customer | null | undefined): string => {
   if (!c) return "Prepaid";
   if (c.billing === "account") return c.terms_days === 7 ? "7 day account" : `${c.terms_days} days account`;
   if (c.card_on_file) return "Card on file";
+  if (c.cod_default) return "Cash on delivery";
   return "Prepaid";
 };
 

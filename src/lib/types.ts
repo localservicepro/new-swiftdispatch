@@ -195,6 +195,9 @@ export interface Customer {
   /* The yard holds a card and charges it after delivery. Not an account —
      no terms, no statement — but a new order defaults to settling by it. */
   card_on_file: boolean;
+  /* They pay the driver in cash at the door, every time. A new order settles
+     cash on delivery unless changed (row 233). */
+  cod_default: boolean;
   customer_since: string;
   billing_street: string | null;
   billing_suburb_id: string | null;

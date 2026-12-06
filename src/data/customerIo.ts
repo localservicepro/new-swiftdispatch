@@ -387,6 +387,7 @@ export async function applyCustomerImport(plan: ImportPlan): Promise<ImportResul
       balance: row.values.balance ?? 0,
       stop_credit: row.values.stop_credit ?? false,
       card_on_file: false,
+      cod_default: false,
       customer_since: row.values.customer_since || todayIso(),
       billing_street: row.values.billing_street ?? null,
       billing_suburb_id: row.values.billing_suburb_id ?? null,

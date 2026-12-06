@@ -151,8 +151,8 @@ export default function Settings() {
                   size="sm"
                   label="Valid for (days)"
                   type="number"
-                  value={String(b.quote_valid_days ?? 14)}
-                  onChange={(e: any) => setB({ quote_valid_days: String(Math.max(1, parseInt(e.target.value, 10) || 14)) })}
+                  value={String(b.quote_valid_days ?? 30)}
+                  onChange={(e: any) => setB({ quote_valid_days: String(Math.max(1, parseInt(e.target.value, 10) || 30)) })}
                 />
               </div>
               <Textarea
