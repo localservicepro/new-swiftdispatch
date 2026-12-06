@@ -100,6 +100,31 @@ export default function Board() {
       }
       return next;
     });
+  /* Folded stages. An empty stage folds to a strip on its own so five
+     "Nothing in this stage" columns do not take the width a busy one needs;
+     the yard can fold a full stage too, or hold an empty one open. A stage
+     opens itself again the moment a card lands in it unless it was folded
+     by hand. Kept per browser like the widths. */
+  const [folded, setFolded] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("sdp_board_lane_folded") || "{}");
+    } catch {
+      return {};
+    }
+  });
+  const setFold = (id: string, v: boolean | null) =>
+    setFolded((prev) => {
+      const next = { ...prev };
+      if (v === null) delete next[id];
+      else next[id] = v;
+      try {
+        localStorage.setItem("sdp_board_lane_folded", JSON.stringify(next));
+      } catch {
+        /* private window */
+      }
+      return next;
+    });
+  const isFolded = (id: string, total: number) => (folded[id] !== undefined ? folded[id] : total === 0);
   const startLaneResize = (id: string, e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const lane = (e.currentTarget.parentElement as HTMLElement) || null;
@@ -384,6 +409,75 @@ export default function Board() {
         <div style={{ flex: 1, minHeight: 420, display: "flex", gap: 12, overflowX: "auto", overflowY: "hidden", paddingBottom: 8 }}>
           {lanes.map((lane) => {
             const over = dragging && dragging.from !== lane.id;
+            if (isFolded(lane.id, lane.total)) {
+              return (
+                <div
+                  key={lane.id}
+                  data-lane-folded={lane.id}
+                  title={`${lane.title} — click to open`}
+                  onClick={() => setFold(lane.id, false)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (!dragging) return;
+                    if (dragging.from !== lane.id) moveOrder(dragging.id, lane.id);
+                    setDragging(null);
+                    /* A card dropped on a folded stage opens it, so the move
+                       is seen rather than vanishing into a strip. */
+                    setFold(lane.id, null);
+                  }}
+                  style={{
+                    flex: "0 0 44px",
+                    width: 44,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "10px 0",
+                    borderRadius: 12,
+                    cursor: "pointer",
+                    background: over ? "var(--om-drop-bg)" : "var(--bg-sunken)",
+                    border: `1px dashed ${over ? "var(--border-accent)" : "transparent"}`,
+                    color: "var(--text-muted)",
+                  }}
+                >
+                  <Icon name="chevron-right" size={14} />
+                  <span style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: lane.accent }} />
+                  <span
+                    className="tabular"
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      minWidth: 22,
+                      textAlign: "center",
+                      color: lane.total ? "var(--text-primary)" : "var(--text-faint)",
+                      background: "var(--surface-raised)",
+                      borderRadius: 9999,
+                      padding: "1px 6px",
+                    }}
+                  >
+                    {lane.total}
+                  </span>
+                  <span
+                    style={{
+                      writingMode: "vertical-rl",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      letterSpacing: 0.2,
+                      whiteSpace: "nowrap",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    {lane.title}
+                  </span>
+                  {lane.unassigned > 0 && (
+                    <span title={`${lane.unassigned} need a crew`} style={{ color: "var(--feedback-warning)", display: "flex" }}>
+                      <Icon name="triangle-alert" size={12} />
+                    </span>
+                  )}
+                </div>
+              );
+            }
             return (
               <div
                 key={lane.id}
@@ -455,6 +549,14 @@ export default function Board() {
                     )}
                     <span className="tabular" style={{ fontSize: 11, color: "var(--text-faint)" }}>
                       {AUD0(lane.value)}
+                    </span>
+                    <span
+                      role="button"
+                      title={`Fold ${lane.title}`}
+                      onClick={() => setFold(lane.id, true)}
+                      style={{ display: "flex", cursor: "pointer", color: "var(--text-faint)", padding: 2, borderRadius: 4 }}
+                    >
+                      <Icon name="chevron-down" size={13} style={{ transform: "rotate(90deg)" }} />
                     </span>
                   </div>
                 </div>
@@ -588,7 +690,11 @@ export default function Board() {
                   })}
                   {lane.cards.length === 0 && (
                     <div style={{ padding: "28px 12px", textAlign: "center", fontSize: 12, color: "var(--text-faint)" }}>
-                      Nothing in this stage. Drag a card here.
+                      Nothing in this stage. Drag a card here, or{" "}
+                      <span onClick={() => setFold(lane.id, null)} style={{ cursor: "pointer", color: "var(--brand-primary)", fontWeight: 600 }}>
+                        fold it away
+                      </span>
+                      .
                     </div>
                   )}
                   {lane.total > lane.cards.length && (

@@ -62,6 +62,7 @@ export const GUIDES: Guide[] = [
     nav: "dashboard",
     part: "Needs attention",
     what: "Account orders with no billing relationship, addresses with no suburb, failed payments, stop-credit orders still open, splits waiting on a truck.",
+    note: "Click a row to see the orders behind the count, and an order to open it.",
   },
   {
     screen: "Dispatch board",
@@ -69,6 +70,13 @@ export const GUIDES: Guide[] = [
     part: "Kanban lanes",
     what: "On hold, confirmed & preparing, loading, en route, delivered. Drag a card to move the order.",
     note: "Taking an order confirms it, so there is no separate Requested column — an order the customer raised through the portal lands in the same lane with a flag on it until someone looks.",
+  },
+  {
+    screen: "Dispatch board",
+    nav: "board",
+    part: "Folded stages",
+    what: "An empty stage folds to a narrow strip so the busy ones get the width. Click the strip to open it, or the chevron on a stage header to fold it. A card dropped on a strip opens that stage.",
+    note: "A stage folded by hand stays folded until it is opened again, even when cards arrive; the count on the strip still updates. Remembered per browser.",
   },
   {
     screen: "Orders",
@@ -220,12 +228,6 @@ export const GUIDES: Guide[] = [
     part: "Split screen",
     what: "The app works in half a monitor. The navigation folds to icons, the top bar drops its labels, and the wide lists shed the columns you can read off the order itself.",
     note: "The goods and the notes stay, because those are what the list is for.",
-  },
-  {
-    screen: "Dashboard",
-    nav: "dashboard",
-    part: "Needs attention",
-    what: "Each row opens: click it to see the orders behind the count, and click an order to open it.",
   },
   {
     screen: "New order",
