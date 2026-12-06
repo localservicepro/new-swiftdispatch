@@ -20,11 +20,11 @@ import {
 } from "../lib/domain";
 import { PAYMENT_METHOD_LABEL, type Order, type OrderStatus } from "../lib/types";
 import { assignCrew, moveOrder, patchOrder } from "../data/api";
-import { Card, DataTable, Icon, Input, Select, Tabs, Button } from "../design-system/components.js";
+import { Card, Icon, Input, Select, Switch, Tabs, Button } from "../design-system/components.js";
 import BoardCard from "./BoardCard";
 import DateRangeFields from "./DateRange";
-import { GoodsCell, NotesCell } from "./OrderLines";
-import { itemsText } from "../lib/domain";
+import BoardList from "./BoardList";
+import { dedupeById } from "../lib/domain";
 import { useViewport } from "../lib/viewport";
 
 /* Cards drawn per lane before "Show more". The stage counts in the headers are
@@ -64,6 +64,9 @@ export default function Board() {
   const { tight } = useViewport();
   const { orders, orderItems, suburbs, customers, trucks, team, products, paySettings } = useApp();
   const [view, setView] = useState<"kanban" | "list">("kanban");
+  /* The list hides the delivered run by default: it is a work list, and a
+     finished job on it is a row someone has to read past (row 208). */
+  const [showDelivered, setShowDelivered] = useState(false);
   const [query, setQuery] = useState("");
   const [dragging, setDragging] = useState<{ id: string; from: OrderStatus } | null>(null);
   const [dropBefore, setDropBefore] = useState<string | null>(null);
@@ -120,7 +123,11 @@ export default function Board() {
 
   const live = useMemo(
     () =>
-      orders.filter(
+      /* Belt and braces against the "every order shows twice" report (row
+         236): the store already de-duplicates on every load, this makes sure
+         the board can never draw one order as two cards even if a path is
+         missed. */
+      dedupeById(orders, "board").filter(
         (o) =>
           !o.deleted_at &&
           o.kind !== "master" &&
@@ -292,43 +299,6 @@ export default function Board() {
     };
   };
 
-  const boardCols = [
-    { key: "stage", header: "Stage", width: tight ? 110 : 130 },
-    { key: "number", header: "Order", mono: true, width: tight ? 125 : 140 },
-    { key: "customer", header: "Customer", width: tight ? 135 : 180 },
-    { key: "goods", header: "Goods", width: tight ? 200 : undefined },
-    { key: "notes", header: "Notes", width: tight ? 150 : 200 },
-    { key: "window", header: "Window", muted: true, width: tight ? 125 : 150 },
-    ...(tight ? [] : [{ key: "truck", header: "Truck", muted: true, width: 120 }]),
-    ...(tight ? [] : [{ key: "settles", header: "Settles", muted: true, width: 105 }]),
-    { key: "total", header: "Total", numeric: true, align: "right", width: 105 },
-  ];
-  const boardRows = lanes.flatMap((lane) =>
-    lane.cards.map((c) => {
-      const items = orderItems[c.id] || [];
-      const cls = classOf(c);
-      return {
-        _order: c,
-        stage: lane.title,
-        number: c.order_number,
-        customer: (
-          <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-            <span style={{ width: 3, alignSelf: "stretch", minHeight: 14, borderRadius: 2, flexShrink: 0, background: CLASS_STYLE[cls].colour }} />
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {customerOf(c)?.name || c.walk_in_name || "Walk-in"}
-            </span>
-          </span>
-        ),
-        goods: <GoodsCell text={itemsText(items, productById)} count={items.length} />,
-        notes: <NotesCell delivery={c.delivery_notes} order={c.order_notes} />,
-        window: `${shortDate(c.delivery_date)} · ${c.delivery_window || ""}`,
-        truck: truckLabel(c.truck_id) || "Unassigned",
-        settles: c.payment_method ? PAYMENT_METHOD_LABEL[c.payment_method] || c.payment_method : "—",
-        total: AUD(totalOf(c)),
-      };
-    })
-  );
-
   /* Dispatch works accounts first, then trade — a card's colour is who it is
      for, which is the thing the column cannot tell you. */
   const legend = (
@@ -379,6 +349,14 @@ export default function Board() {
           onChange={(e: any) => setSortBy(e.target.value as SortBy)}
           style={{ width: 240, flexShrink: 0 }}
         />
+        {view === "list" && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <Switch checked={showDelivered} onChange={(v: boolean) => setShowDelivered(v)} />
+            <span onClick={() => setShowDelivered((v) => !v)} style={{ fontSize: 12, color: "var(--text-muted)", cursor: "pointer", userSelect: "none" }}>
+              Show delivered
+            </span>
+          </span>
+        )}
         {legend}
         <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "var(--text-muted)", marginLeft: "auto" }}>
           <span>
@@ -643,14 +621,20 @@ export default function Board() {
           style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
         >
           <div className="table-scroll" style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
-            <DataTable
-              columns={boardCols}
-              rows={boardRows}
-              dense
-              onRowClick={(row: any) => {
-                const o: Order = row._order;
-                ui.openOrderDrawer(o.kind === "split" ? null : o.id, o.kind === "split" ? o.parent_order_id : null);
-              }}
+            <BoardList
+              lanes={lanes}
+              showDelivered={showDelivered}
+              tight={tight}
+              orderItems={orderItems}
+              productById={productById}
+              customerOf={customerOf}
+              truckLabel={truckLabel}
+              classOf={classOf}
+              suburbName={(id) => suburbs.find((s) => s.id === id)?.name || ""}
+              manualOrder={manualOrder}
+              onOpen={(o) => ui.openOrderDrawer(o.kind === "split" ? null : o.id, o.kind === "split" ? o.parent_order_id : null)}
+              onMove={(id, status) => void moveOrder(id, status)}
+              onPlace={placeInLane}
             />
           </div>
         </Card>

@@ -227,6 +227,7 @@ export const FUNCTION_GROUPS: { group: string; items: Fn[] }[] = [
       },
       { name: "Order adjustment", where: "New order, step 2", what: "Discount or amendment, as a percent or an amount. Called an amendment, not a surcharge — the fuel and card surcharges are different things." },
       { name: "Typed quantities", where: "New order · Orders › Items", what: "Type the amount on a product card, in the cart, or as \"0.5*sand\" in the search. A third of a metre is a real order and is taken as typed." },
+      { name: "Merge two customer records", where: "Customers › open one › Merge", what: "Pick the duplicate and which of the two survives. Orders, quotes, payments, statements, credit, contacts and saved addresses all move to the kept record; the other is archived with a note of where it went. The kept record keeps its account number, tier and terms." },
       { name: "Create a customer mid-order", where: "New order › New", what: "Adds a customer without leaving the order, and puts them straight on it." },
       { name: "Save as quote", where: "New order, step 2", what: "Writes the order up as a quote against the customer instead of creating it. Prices, fees and the surcharge are locked as written." },
       { name: "Quotes on the customer", where: "Customers › Quotes", what: "Every quote for the customer: print it, mark it sent or accepted, decline it, or use it for an order. Expired reads off the valid-until date." },

@@ -239,8 +239,6 @@ export default function NewOrder() {
        screen: the store has it, this render's closure does not yet. */
     const c = known || customers.find((x) => x.id === cId);
     if (!c) return;
-    const site = c.sites.find((x) => x.is_default) || c.sites[0];
-    const r = site ? suburbRate(site.suburb_id, suburbs) : null;
     const ordersContact = c.contacts.find((x) => x.roles.includes("Orders")) || c.contacts[0];
     ui.set({
       customerId: c.id,
@@ -259,11 +257,11 @@ export default function NewOrder() {
         : ui.settleMethodAuto
           ? { settleMethod: null, settleMethodAuto: false }
           : {}),
-      drafts: drafts.map((d, i) =>
-        i === 0
-          ? { ...d, street: site?.street || "", suburbId: site?.suburb_id || null, fee: r?.fee || 0, feeSource: "suburb" }
-          : d
-      ),
+      /* The delivery address is left exactly as it stands. It used to be
+         replaced with the customer's default site, which threw away an address
+         typed before the customer was picked (rows 210, 235) and pre-filled one
+         nobody had asked for (row 216). Their saved addresses are offered in the
+         dropdown on the delivery card; none is chosen for them. */
     });
     setContactAddOpen(false);
     setCreditOverride(false);

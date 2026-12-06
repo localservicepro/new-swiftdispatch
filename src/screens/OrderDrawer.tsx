@@ -1,4 +1,5 @@
 import React from "react";
+import DraftTextarea from "./DraftTextarea";
 import { useApp } from "../store/store";
 import { useUi, nextStatusOptions } from "../store/ui";
 import {
@@ -655,18 +656,20 @@ export default function OrderDrawer() {
 
                   <Card title="Notes" padding="default">
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      <Textarea
+                      <DraftTextarea
+                        key={editTarget.id + ":order"}
                         size="sm"
                         label="Order notes"
                         value={editTarget.order_notes || ""}
-                        onChange={(v: any) => patchOrder(editTarget.id, { order_notes: typeof v === "string" ? v : v.target.value })}
+                        onSave={(v: string) => patchOrder(editTarget.id, { order_notes: v })}
                         placeholder="Commercial notes — statements, PO references"
                       />
-                      <Textarea
+                      <DraftTextarea
+                        key={editTarget.id + ":delivery"}
                         size="sm"
                         label="Delivery notes for the driver"
                         value={editTarget.delivery_notes || ""}
-                        onChange={(v: any) => patchOrder(editTarget.id, { delivery_notes: typeof v === "string" ? v : v.target.value })}
+                        onSave={(v: string) => patchOrder(editTarget.id, { delivery_notes: v })}
                         placeholder="Gate codes, drop points — reaches the driver"
                       />
                     </div>

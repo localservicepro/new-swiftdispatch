@@ -205,6 +205,9 @@ export interface Customer {
      stays — statements, invoices and four years of orders read through it —
      but every picker and the customer list filter it out. */
   archived_at: string | null;
+  /* Where this record went when it was merged into another customer. Set
+     together with archived_at; everything it owned now belongs to that id. */
+  merged_into?: string | null;
   contacts: CustomerContact[];
   sites: CustomerSite[];
 }

@@ -168,6 +168,9 @@ export default function CustomerPicker({
             const on = i === cursor;
             const cls = customerClass(c);
             const site = c.sites.find((x) => x.is_default) || c.sites[0];
+            /* The yard goes by phone number more than by name (row 231): two
+               customers with the same business name are told apart by it. */
+            const phone = (c.contacts.find((x) => x.roles.includes("Orders")) || c.contacts[0])?.phone;
             return (
               <div
                 key={c.id}
@@ -229,6 +232,7 @@ export default function CustomerPicker({
                     }}
                   >
                     Acct {c.account_number} ·{" "}
+                    {phone ? `${phone} · ` : ""}
                     {c.billing === "account"
                       ? `${c.terms_days}-day account`
                       : "prepaid"}{" "}

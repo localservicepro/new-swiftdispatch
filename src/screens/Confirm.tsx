@@ -16,6 +16,7 @@ export default function Confirm({
   tone = "danger",
   icon = "triangle-alert",
   busy = false,
+  disabled = false,
   onConfirm,
   onClose,
   children,
@@ -25,6 +26,8 @@ export default function Confirm({
   tone?: "danger" | "primary";
   icon?: string;
   busy?: boolean;
+  /* Nothing to confirm yet — a dialog that first needs a choice made. */
+  disabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
   children?: React.ReactNode;
@@ -84,7 +87,7 @@ export default function Confirm({
           <Button variant="ghost" size="md" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button variant={tone === "danger" ? "danger" : "primary"} size="md" disabled={busy} onClick={onConfirm}>
+          <Button variant={tone === "danger" ? "danger" : "primary"} size="md" disabled={busy || disabled} onClick={onConfirm}>
             {busy ? "Working…" : confirmLabel}
           </Button>
         </div>

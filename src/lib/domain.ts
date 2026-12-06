@@ -530,3 +530,24 @@ export const QUOTE_STATE_LABEL: Record<QuoteState, string> = {
   converted: "Taken as order",
   expired: "Expired",
 };
+
+/* One row per id, whatever came in. The store is written from several places
+   — sign-in, the history pass, the app's own writes and the live channel — and
+   a row that arrives twice (a page boundary moving under a parallel load, an
+   insert echoed before its own response lands) must not become two orders on
+   the board. Returns the same array when nothing was dropped, so memoised
+   callers are not disturbed; says so in the console when something was. */
+export const dedupeById = <T extends { id: string }>(list: T[], where: string): T[] => {
+  const seen = new Set<string>();
+  let dropped = 0;
+  const out = list.filter((x) => {
+    if (seen.has(x.id)) {
+      dropped++;
+      return false;
+    }
+    seen.add(x.id);
+    return true;
+  });
+  if (dropped) console.warn(`[SwiftDispatch] ${dropped} duplicate row(s) removed in ${where}`);
+  return dropped ? out : list;
+};

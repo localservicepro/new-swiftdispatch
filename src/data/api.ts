@@ -3,7 +3,7 @@
 
 import { supabase } from "../lib/supabase";
 import { persist, useApp, type DeliveryDraft, type CartLine } from "../store/store";
-import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice } from "../lib/domain";
+import { derivePaymentType, feeOf, orderTotal, resolvedSuburbFee, unitFor, roundToStep, unitPrice, dedupeById } from "../lib/domain";
 import { pushBlockers, readyForMyob } from "../lib/myob";
 import { pushContextFor, pushOrdersToMyob } from "./myob";
 import { invoiceDocument, invoiceSheet, invoiceTitle } from "../print/invoice";
@@ -410,8 +410,10 @@ export async function createOrder(input: CreateOrderInput): Promise<Order | null
   newOrders.forEach((o) => {
     o.booked_total = bookedById.get(o.id) ?? null;
   });
+  /* The live channel can echo the insert before this response lands, so the
+     rows may already be in the store. */
   set((st) => ({
-    orders: [...st.orders, ...newOrders],
+    orders: dedupeById([...st.orders, ...newOrders], "createOrder"),
     orderItems: { ...st.orderItems, ...byOrder },
   }));
   booked.forEach((b) => persist(supabase.from("orders").update({ booked_total: b.total }).eq("id", b.id), "the order"));
@@ -1052,6 +1054,66 @@ export async function deleteCustomer(id: string): Promise<"deleted" | "archived"
     description: "Their orders keep the name so statements and invoices still read.",
   });
   return "archived";
+}
+
+/* Merge two customer records (row 219). Everything the loser owns — orders,
+   quotes, payments, statements, credits, contacts, saved addresses — moves to
+   the survivor in one transaction on the database side, and the loser is
+   archived with a pointer to where it went. The store is then patched to
+   match so nothing waits on the live channel. */
+export async function mergeCustomers(loserId: string, survivorId: string, name?: string | null): Promise<boolean> {
+  const s = S();
+  const loser = s.customers.find((c) => c.id === loserId);
+  const survivor = s.customers.find((c) => c.id === survivorId);
+  if (!loser || !survivor || loserId === survivorId) return false;
+
+  const { error } = await supabase.rpc("merge_customers", {
+    p_loser: loserId,
+    p_survivor: survivorId,
+    p_name: name && name.trim() ? name.trim() : null,
+  });
+  if (error) {
+    s.toast({ tone: "danger", title: "Could not merge " + loser.name, description: error.message });
+    return false;
+  }
+
+  /* Read the survivor back rather than guess at the de-duplication the
+     function did on contacts and addresses. */
+  const [row, contacts, sites] = await Promise.all([
+    supabase.from("customers").select("*").eq("id", survivorId).single(),
+    supabase.from("customer_contacts").select("*").eq("customer_id", survivorId).order("created_at").order("id"),
+    supabase.from("customer_sites").select("*").eq("customer_id", survivorId).order("id"),
+  ]);
+  const merged: Customer = {
+    ...survivor,
+    ...((row.data || {}) as Partial<Customer>),
+    contacts: ((contacts.data || survivor.contacts) as CustomerContact[]),
+    sites: ((sites.data || survivor.sites) as CustomerSite[]),
+  };
+  const archived_at = new Date().toISOString();
+  const repoint = <T extends { customer_id: string | null }>(list: T[]) =>
+    list.map((x) => (x.customer_id === loserId ? { ...x, customer_id: survivorId } : x));
+  set((st) => ({
+    customers: st.customers.map((c) =>
+      c.id === survivorId
+        ? merged
+        : c.id === loserId
+          ? { ...c, archived_at: c.archived_at || archived_at, merged_into: survivorId, portal_enabled: false, portal_pin: null, contacts: [], sites: [], balance: 0, stop_credit: false }
+          : c
+    ),
+    orders: repoint(st.orders),
+    quotes: repoint(st.quotes),
+    payments: repoint(st.payments),
+    statements: repoint(st.statements),
+  }));
+  logActivity("customer", survivorId, `merged:${loser.name} (${loser.account_number}) into ${merged.name} (${merged.account_number})`);
+  logActivity("customer", loserId, `merged_into:${survivorId}`);
+  s.toast({
+    tone: "success",
+    title: `${loser.name} merged into ${merged.name}`,
+    description: "Their orders, quotes, payments, statements and contacts are all on the one record now.",
+  });
+  return true;
 }
 
 export function restoreCustomer(id: string) {

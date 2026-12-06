@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { fetchIn, pageAll, supabase } from "../lib/supabase";
+import { dedupeById } from "../lib/domain";
 import type { MyobSettings } from "../lib/myob";
 import type {
   BusinessSettings,
@@ -324,7 +325,7 @@ export const useApp = create<AppState>((set, get) => ({
           contacts: contactsByCustomer[c.id] || [],
           sites: sitesByCustomer[c.id] || [],
         })),
-        orders: (orders.data || []) as Order[],
+        orders: dedupeById((orders.data || []) as Order[], "loadAll"),
         orderItems: itemsByOrder,
         quotes: quoteRows,
         quoteItems: itemsByQuote,
@@ -407,7 +408,7 @@ export const useApp = create<AppState>((set, get) => ({
           (byOrder[i.order_id] = byOrder[i.order_id] || []).push(i);
         }
         return {
-          orders: [...s.orders, ...older].sort(
+          orders: dedupeById([...s.orders, ...older], "loadHistory").sort(
             (a, b) => new Date(a.placed_at).getTime() - new Date(b.placed_at).getTime()
           ),
           orderItems: byOrder,

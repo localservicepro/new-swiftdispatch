@@ -10,6 +10,7 @@ import type { Customer, CustomerSite, Suburb } from "../lib/types";
 import { applyCustomerImport, exportCustomersCsv, planCustomerImport, type ImportPlan } from "../data/customerIo";
 import ImportPreview, { type PreviewRow } from "./ImportPreview";
 import Confirm from "./Confirm";
+import CustomerPicker from "./CustomerPicker";
 import {
   addContact,
   addSite,
@@ -17,6 +18,7 @@ import {
   customerOrderCount,
   deleteCustomer,
   generateStatement,
+  mergeCustomers,
   genPin,
   monthLabel,
   patchCustomer,
@@ -414,6 +416,13 @@ function CustomerDrawer(props: {
   const [siteAddOpen, setSiteAddOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  /* Merge (row 219): the other record, which of the two survives, and the
+     name the merged record carries. */
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeOther, setMergeOther] = useState<string | null>(null);
+  const [mergeKeep, setMergeKeep] = useState<"this" | "other">("this");
+  const [mergeName, setMergeName] = useState<string>("");
+  const [merging, setMerging] = useState(false);
   const orderCount = customerOrderCount(cust.id);
   const [newSite, setNewSite] = useState({ label: "", street: "", suburbId: "" });
   const [newContact, setNewContact] = useState({ name: "", phone: "", email: "", role: "Orders" });
@@ -456,10 +465,111 @@ function CustomerDrawer(props: {
           Generate statement
         </Button>
         <div style={{ flex: 1 }} />
+        <Button
+          variant="ghost"
+          size="sm"
+          iconLeft="users"
+          title="Combine this record with a duplicate"
+          onClick={() => {
+            setMergeOther(null);
+            setMergeKeep("this");
+            setMergeName(cust.name);
+            setMergeOpen(true);
+          }}
+        >
+          Merge
+        </Button>
         <Button variant="ghost" size="sm" iconLeft="trash-2" onClick={() => setConfirmDelete(true)}>
           Delete
         </Button>
       </div>
+
+      {mergeOpen && (() => {
+        const other = mergeOther ? app.customers.find((c) => c.id === mergeOther) : undefined;
+        const survivor = mergeKeep === "this" ? cust : other;
+        const loser = mergeKeep === "this" ? other : cust;
+        const loserOrders = loser ? customerOrderCount(loser.id) : 0;
+        const loserQuotes = loser ? quoteCountFor(app.quotes, loser.id) : 0;
+        const ready = !!other && other.id !== cust.id && !!survivor && !!loser;
+        const names = other ? Array.from(new Set([cust.name, other.name])) : [cust.name];
+        return (
+          <Confirm
+            title={other ? `Merge ${loser!.name} into ${survivor!.name}?` : `Merge ${cust.name} with a duplicate`}
+            confirmLabel="Merge customers"
+            tone="primary"
+            icon="users"
+            busy={merging}
+            disabled={!ready}
+            onClose={() => setMergeOpen(false)}
+            onConfirm={() => {
+              if (!ready || !survivor || !loser) return;
+              setMerging(true);
+              void mergeCustomers(loser.id, survivor.id, mergeName).then((ok) => {
+                setMerging(false);
+                if (!ok) return;
+                setMergeOpen(false);
+                /* The open panel was the record that went away. */
+                if (loser.id === cust.id) props.onClose();
+              });
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4 }}>
+              <div>
+                The same business on file twice? Pick the other record. Everything it owns — orders, quotes,
+                payments, statements, credit, contacts and saved addresses — moves onto the one you keep, and
+                the other goes out of every list the way an archived customer does. It cannot be undone.
+              </div>
+              <CustomerPicker value={mergeOther} onPick={(id) => setMergeOther(id)} placeholder="Search the other record" />
+              {other && other.id === cust.id && (
+                <div style={{ color: "var(--feedback-danger)" }}>That is this record — pick the duplicate.</div>
+              )}
+              {other && other.id !== cust.id && (
+                <>
+                  <div
+                    style={{
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: "var(--surface-raised)",
+                      border: "1px solid var(--border-subtle)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    {other.name} · Acct {other.account_number} · {other.tier} · {settleLabelOf(other).toLowerCase()}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: "var(--text-faint)", marginBottom: 4 }}>
+                      Which record survives? It keeps its account number, pricing tier and billing terms.
+                    </div>
+                    {([
+                      ["this", cust],
+                      ["other", other],
+                    ] as const).map(([k, c]) => (
+                      <label key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", cursor: "pointer", color: "var(--text-primary)" }}>
+                        <input type="radio" name="merge-keep" checked={mergeKeep === k} onChange={() => setMergeKeep(k)} />
+                        <span>
+                          {c.name} <span style={{ color: "var(--text-faint)" }}>· Acct {c.account_number} · {c.tier} · {settleLabelOf(c).toLowerCase()}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <Select
+                    size="sm"
+                    label="Name on the merged record"
+                    options={names}
+                    value={names.includes(mergeName) ? mergeName : names[0]}
+                    onChange={(e: any) => setMergeName(e.target.value)}
+                  />
+                  <div>
+                    {loser!.name} has {loserOrders.toLocaleString()} {loserOrders === 1 ? "order" : "orders"}
+                    {loserQuotes ? ` and ${loserQuotes} ${loserQuotes === 1 ? "quote" : "quotes"}` : ""} on file; they will
+                    read as {survivor!.name}'s from now on. Any balance, credit hold or card on file carries across.
+                  </div>
+                </>
+              )}
+            </div>
+          </Confirm>
+        );
+      })()}
 
       {confirmDelete && (
         <Confirm
