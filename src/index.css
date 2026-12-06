@@ -17,6 +17,19 @@
   min-height: 600px;
 }
 
+/* The intake page — #/intake.
+
+   The design system's global :focus-visible ring was drawn for the dark app:
+   a 2px halo in the app background colour, then a blue ring. On the light
+   intake page that halo reads as a thick black-and-blue border inside the
+   field's own green focus border, which the customer found hard to type into.
+   The field wrapper already shows focus (green border and soft glow), so the
+   inner control draws nothing extra. */
+[data-theme="light"][data-intake] input:focus-visible,
+[data-theme="light"][data-intake] textarea:focus-visible {
+  box-shadow: none;
+}
+
 /* Product grid — four across when there is room, fewer as the space narrows.
 
    Sized against its container rather than the window, because it appears in two

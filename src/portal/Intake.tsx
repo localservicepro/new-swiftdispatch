@@ -503,6 +503,7 @@ export default function Intake() {
   return (
     <div
       data-theme="light"
+      data-intake=""
       dir={rtl ? "rtl" : "ltr"}
       style={{ ...BRAND, position: "relative", width: "100%", minHeight: "100vh", background: "var(--bg-app)", color: "var(--text-body)", fontFamily: "Inter, system-ui, sans-serif", fontSize: 15, display: "flex", flexDirection: "column", alignItems: "center", padding: "0 16px 48px" }}
     >
@@ -602,9 +603,9 @@ export default function Intake() {
                     <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.title}</div>
                     <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 4, textWrap: "pretty" as any }}>{t.intro}</div>
                   </div>
-                  <Input size="lg" label={t.name} value={f.name} onChange={(e: any) => patch({ name: e.target.value })} autoComplete="name" autoFocus style={inputStyle} />
-                  <Input size="lg" label={t.phone} type="tel" value={f.phone} onChange={(e: any) => patch({ phone: e.target.value })} autoComplete="tel" style={inputStyle} />
-                  <Input size="lg" label={opt(t.email)} type="email" value={f.email} onChange={(e: any) => patch({ email: e.target.value })} autoComplete="email" style={inputStyle} />
+                  <Input size="lg" label={t.name} value={f.name} onChange={(e: any) => patch({ name: e.target.value })} autoComplete="off" autoFocus style={inputStyle} />
+                  <Input size="lg" label={t.phone} type="tel" value={f.phone} onChange={(e: any) => patch({ phone: e.target.value })} autoComplete="off" style={inputStyle} />
+                  <Input size="lg" label={opt(t.email)} type="email" value={f.email} onChange={(e: any) => patch({ email: e.target.value })} autoComplete="off" style={inputStyle} />
                 </div>
               )}
 
@@ -650,7 +651,7 @@ export default function Intake() {
               {current === "business" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <div style={{ fontSize: 24, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-.01em" }}>{t.business}</div>
-                  <Input size="lg" label={t.company} value={f.company} onChange={(e: any) => patch({ company: e.target.value })} autoComplete="organization" autoFocus style={inputStyle} />
+                  <Input size="lg" label={t.company} value={f.company} onChange={(e: any) => patch({ company: e.target.value })} autoComplete="off" autoFocus style={inputStyle} />
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
                     <Input size="lg" label={opt(t.tradingAs)} value={f.tradingAs} onChange={(e: any) => patch({ tradingAs: e.target.value })} style={inputStyle} />
                     <Input size="lg" label={opt(t.abn)} value={f.abn} onChange={(e: any) => patch({ abn: e.target.value })} inputMode="numeric" style={inputStyle} />
