@@ -114,7 +114,7 @@ export const GUIDES: Guide[] = [
     screen: "New order",
     nav: "neworder",
     part: "Yard sale",
-    what: "Counter mode. No delivery or address — name on the docket is optional, or put it on a business account.",
+    what: "Counter mode. No delivery or address. One customer field: pick a record and the sale goes under it, or type a name and it prints on the docket with no record made. Leave it blank for a plain walk-in.",
   },
   {
     screen: "Customers",
@@ -291,7 +291,7 @@ export const FUNCTION_GROUPS: { group: string; items: Fn[] }[] = [
       {
         name: "Yard sale / counter sale",
         where: "Top bar › Yard sale",
-        what: "Walk-in sale with no delivery. Optional name on the docket.",
+        what: "Counter sale with no delivery. The customer field takes a record or just a name for the docket.",
       },
       { name: "Order adjustment", where: "New order, step 2", what: "Discount or amendment, as a percent or an amount. Called an amendment, not a surcharge — the fuel and card surcharges are different things." },
       { name: "Typed quantities", where: "New order · Orders › Items", what: "Type the amount on a product card, in the cart, or as \"0.5*sand\" in the search. A third of a metre is a real order and is taken as typed." },

@@ -28,6 +28,8 @@ export default function CustomerPicker({
   onPick,
   onAddNew,
   placeholder = "Search a business or person",
+  query: controlledQuery,
+  onQueryChange,
 }: {
   value: string | null;
   /* The contact is the one whose phone or name matched what was typed, when
@@ -37,9 +39,20 @@ export default function CustomerPicker({
   /* Called with what was typed, so a new-customer form can start from it. */
   onAddNew?: (typed: string) => void;
   placeholder?: string;
+  /* Hand the typed text to the caller and let it own it. A yard sale uses
+     this (row 194): whatever is typed and not matched to a record is the name
+     that prints on the docket, so it has to outlive this component's own
+     state and must not vanish when the field loses focus. */
+  query?: string;
+  onQueryChange?: (typed: string) => void;
 }) {
   const { customers, suburbs } = useApp();
-  const [query, setQuery] = useState("");
+  const [ownQuery, setOwnQuery] = useState("");
+  const query = controlledQuery ?? ownQuery;
+  const setQuery = (v: string) => {
+    setOwnQuery(v);
+    onQueryChange?.(v);
+  };
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
   const boxRef = useRef<HTMLDivElement | null>(null);

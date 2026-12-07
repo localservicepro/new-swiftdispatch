@@ -643,46 +643,53 @@ export default function NewOrder() {
       </Card>
     ) : null;
 
+  /* A yard sale has one customer field, the same as a delivery (row 194).
+     Pick a record and the sale goes under it; type a name and pick nothing and
+     that name prints on the docket, no record made. The two used to be
+     separate cards with a button between them, which was a different way of
+     taking an order from the one the desk uses all day. */
+  const walkIn = yard && !effectiveCustomer;
   const customerPickerCard = (
     <Card
-      title={yard ? (ui.yardCustomer ? "On account" : "Walk-in") : "Customer"}
+      title="Customer"
       subtitle={
         yard
-          ? ui.yardCustomer
-            ? "Still settled at the counter"
-            : "No record needed for a counter sale"
+          ? effectiveCustomer
+            ? effectiveCustomer.billing === "account"
+              ? "Goes on their account"
+              : "Settled at the counter"
+            : "Pick a record, or type a name for the docket"
           : "Sets pricing, credit and the delivery address"
       }
       padding="default"
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-        {yard && !ui.yardCustomer && (
-          <>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", textWrap: "pretty" as any }}>
-              Counter sale — no record needed. Name whoever is at the counter only if they want it on the docket.
-            </div>
-            <Input
-              size="sm"
-              label="Name on the docket (optional)"
-              value={ui.yardWalkInName}
-              onChange={(e: any) => ui.set({ yardWalkInName: e.target.value })}
-              placeholder="Who is collecting"
-            />
-            <Button variant="outline" size="sm" iconLeft="building-2" onClick={() => ui.set({ yardCustomer: true })} fullWidth>
-              Put it on a business account
-            </Button>
-          </>
-        )}
-        {(!yard || ui.yardCustomer) && (
+        {!(yard && effectiveCustomer) && (
           <>
             <CustomerPicker
               value={effectiveCustomer?.id || null}
-              onPick={pickCustomer}
+              onPick={(id, contactId) => {
+                pickCustomer(id, contactId);
+                if (yard) ui.set({ yardCustomer: true, yardWalkInName: "" });
+              }}
               onAddNew={(typed) => {
                 setNewCustSeed(seedFromSearch(typed));
                 setNewCustOpen(true);
               }}
+              placeholder={yard ? "Customer, or a name for the docket" : undefined}
+              {...(yard ? { query: ui.yardWalkInName, onQueryChange: (v: string) => ui.set({ yardWalkInName: v }) } : {})}
             />
+            {walkIn && (
+              <div style={{ fontSize: 12, color: "var(--text-muted)", textWrap: "pretty" as any }}>
+                {ui.yardWalkInName.trim()
+                  ? <>No record needed — the docket will read <b style={{ color: "var(--text-primary)" }}>{ui.yardWalkInName.trim()}</b>.</>
+                  : "No record needed for a counter sale. Leave it blank for a plain walk-in."}
+              </div>
+            )}
+          </>
+        )}
+        {(!yard || ui.yardCustomer) && (
+          <>
             {effectiveCustomer && (
               <div
                 style={{
@@ -707,8 +714,8 @@ export default function NewOrder() {
                 </div>
                 {yard && ui.yardCustomer && (
                   <div
-                    onClick={() => ui.set({ yardCustomer: false, orderContact: null })}
-                    title="Back to a walk-in"
+                    onClick={() => ui.set({ yardCustomer: false, customerId: null, orderContact: null })}
+                    title="Take the customer off this sale"
                     style={{
                       cursor: "pointer",
                       width: 22,
