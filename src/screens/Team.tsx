@@ -110,6 +110,25 @@ export default function Team() {
 
                 <Select size="sm" label="Role" options={roleOptions} value={p.role} onChange={(e: any) => patchTeamMember(p.id, { role: e.target.value })} />
 
+                {/* Opening an account is an office decision (row 193). A super
+                    admin always can; everyone else needs this switched on,
+                    and only a super admin can switch it. */}
+                {p.role !== "driver" && (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, color: "var(--text-primary)" }}>Can open accounts</div>
+                      <div style={{ fontSize: 11, color: "var(--text-faint)", textWrap: "pretty" as any }}>
+                        {p.role === "super_admin" ? "Always — a super admin can put any company on account." : "Put a company on account terms, or change its terms."}
+                      </div>
+                    </div>
+                    <Switch
+                      checked={p.role === "super_admin" || p.can_open_accounts}
+                      disabled={p.role === "super_admin" || user?.role !== "super_admin"}
+                      onChange={(v: boolean) => patchTeamMember(p.id, { can_open_accounts: v })}
+                    />
+                  </div>
+                )}
+
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
                   {r.perms.map((label) => (
                     <span key={label} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 9999, whiteSpace: "nowrap", border: "1px solid var(--border-subtle)", background: "var(--surface-raised)", color: "var(--text-muted)" }}>
